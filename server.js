@@ -1783,7 +1783,7 @@ app.post('/api/scraped-chats/messages', async (req, res) => {
         for (const r of prior.rows) {
           if (r.wa_key_id) priorWaKeys.add(String(r.wa_key_id));
           const fullFp =
-            r.content_fingerprint || userMessageFingerprint(userId, r.message);
+            userMessageFingerprint(userId, r.message) || r.content_fingerprint;
           const bodyFp = userMessageBodyFingerprint(userId, r.message);
           if (fullFp) {
             if (!priorByFull.has(fullFp)) priorByFull.set(fullFp, []);
@@ -1917,7 +1917,11 @@ app.post('/api/scraped-chats/messages', async (req, res) => {
         const values = [];
         let p = 1;
         for (const row of uniqueRows) {
-          values.push(`($${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++})`);
+          const epochText = /^[0-9]{10}$/.test(String(row.timestamp)) ? String(row.timestamp) : '';
+          values.push(
+            `($${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++},` +
+            `COALESCE(to_timestamp(NULLIF($${p++}::text, '')::double precision), NOW()))`
+          );
           params.push(
             userId,
             canonicalJid,
@@ -1927,13 +1931,16 @@ app.post('/api/scraped-chats/messages', async (req, res) => {
             row.isFromMe,
             row.contentFingerprint,
             row.senderPhone || null,
-            row.waKeyId || null
+            row.waKeyId || null,
+            epochText
           );
         }
+        // created_at follows the WhatsApp send time so a late reconcile lands on that day
+        // in the admin counts. A missing or non-second timestamp keeps NOW().
         // Never put seq_in_chat on the INSERT. A unique seq collision used to
         // ROLLBACK the whole batch, so the worker "posted" but nothing saved.
         const result = await client.query(
-          `INSERT INTO whatsapp_messages (user_id, chat_jid, sender, timestamp, message, from_me, content_fingerprint, sender_phone, wa_key_id)
+          `INSERT INTO whatsapp_messages (user_id, chat_jid, sender, timestamp, message, from_me, content_fingerprint, sender_phone, wa_key_id, created_at)
            VALUES ${values.join(',')}
            ON CONFLICT (user_id, chat_jid, sender, timestamp, message)
            DO NOTHING

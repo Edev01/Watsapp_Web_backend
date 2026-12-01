@@ -315,19 +315,12 @@ async function normalizeOneExtractV2(job) {
 }
 
 /**
- * One OpenAI HTTP for exactly 50 messages.
- * Fewer than 50 never calls the API. A failed call retries once, then the batch is skipped.
- * A missing id is released and waits until it can sit in another full batch of 50.
+ * One OpenAI HTTP for the messages gathered in this interval.
+ * A failed call retries once. With keepOnFailure, the rows stay pending for the next interval.
  */
-async function normalizeAiChunk(jobs) {
-  const { extractMessages, NORMALIZE_AI_BATCH } = require('./extract/extractor');
-  if (jobs.length !== NORMALIZE_AI_BATCH) {
-    console.error(
-      `[ai] Refusing OpenAI call for ${jobs.length} message(s); a call is only made at ${NORMALIZE_AI_BATCH}`
-    );
-    for (const job of jobs) await releaseClaim(job.id, EXTRACT_V2_MODEL);
-    return jobs.map((job) => ({ id: job.id, ok: false, shortBatch: true }));
-  }
+async function normalizeAiChunk(jobs, { keepOnFailure = false, finalAttempt = false } = {}) {
+  const { extractMessages } = require('./extract/extractor');
+  if (!jobs.length) return [];
   let extracted;
   let lastErr;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -344,36 +337,41 @@ async function normalizeAiChunk(jobs) {
   }
   if (lastErr) {
     const reason = String(lastErr.message || lastErr).slice(0, 160);
-    console.error(`[ai] OpenAI batch of ${jobs.length} failed twice; skipping batch`);
+    console.error(`[ai] OpenAI batch of ${jobs.length} failed twice; ${keepOnFailure ? 'will retry next interval' : 'skipping batch'}`);
     const outcomes = [];
     for (const job of jobs) {
-      try {
-        await deadLetterMessage(job, {
-          intent: 'extract_failed',
-          model: 'skip-fail',
-          summary: `[batch-skip] ${reason}`
-        });
-      } catch (_) { /* ignore */ }
+      if (!keepOnFailure) {
+        try {
+          await deadLetterMessage(job, {
+            intent: 'extract_failed',
+            model: 'skip-fail',
+            summary: `[batch-skip] ${reason}`
+          });
+        } catch (_) { /* ignore */ }
+      }
       await releaseClaim(job.id, EXTRACT_V2_MODEL);
-      outcomes.push({ id: job.id, ok: false, skippedBatch: true });
+      outcomes.push({ id: job.id, ok: false, skippedBatch: !keepOnFailure, retry: keepOnFailure });
     }
     return outcomes;
   }
-
-  for (const job of jobs) alreadySentIds.add(Number(job.id));
 
   const outcomes = [];
   for (const job of jobs) {
     const extraction = extracted.byId.get(Number(job.id));
     if (!extraction) {
-      // Do not call OpenAI again. A solo retry is a full-price call per missed id.
-      console.warn(`[ai] Batch missed message ${job.id}; it will not be sent again`);
-      outcomes.push({ id: job.id, ok: false, missingFromBatch: true });
+      // One shared retry of the missed ids. A second miss is not sent again.
+      if (finalAttempt) alreadySentIds.add(Number(job.id));
+      console.warn(
+        `[ai] Batch missed message ${job.id}; ${finalAttempt ? 'it will not be sent again' : 'one retry remains'}`
+      );
+      outcomes.push({ id: job.id, ok: false, missingFromBatch: true, retryable: !finalAttempt });
       await releaseClaim(job.id, EXTRACT_V2_MODEL);
       continue;
     }
     try {
-      outcomes.push(await persistExtraction(job, extraction, extracted.model, extracted.provider));
+      const saved = await persistExtraction(job, extraction, extracted.model, extracted.provider);
+      alreadySentIds.add(Number(job.id));
+      outcomes.push(saved);
     } catch (err) {
       outcomes.push(await failExtract(job, err));
     } finally {
@@ -543,7 +541,36 @@ async function releaseClaim(messageId, modelName) {
   }
 }
 
-async function loadPendingJobs(targetModel, userId, window, { ignoreSkips = true, minId = 0 } = {}) {
+const NORMALIZE_INTERVAL_MS = 20 * 60 * 1000;
+
+function normalizeIntervalMs() {
+  const n = Number(process.env.NORMALIZE_INTERVAL_MS);
+  if (Number.isFinite(n) && n >= 60 * 1000) return n;
+  return NORMALIZE_INTERVAL_MS;
+}
+
+/** Open the 20-minute window at process start. A later restart keeps the open window. */
+async function ensureBatchWindow() {
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS normalize_batch_state (
+       id integer PRIMARY KEY,
+       window_started_at timestamptz NOT NULL
+     )`
+  );
+  await db.query(
+    `INSERT INTO normalize_batch_state (id, window_started_at)
+     VALUES (1, NOW())
+     ON CONFLICT (id) DO NOTHING`
+  );
+}
+
+async function advanceBatchWindow() {
+  await db.query(
+    `UPDATE normalize_batch_state SET window_started_at = NOW() WHERE id = 1`
+  );
+}
+
+async function loadPendingJobs(targetModel, userId, window, { ignoreSkips = true, minId = 0, inOpenWindow = false, excludePaused = false } = {}) {
   const skipped = [...getSkippedIds()];
   const params = [targetModel];
   let userFilter = '';
@@ -590,6 +617,22 @@ async function loadPendingJobs(targetModel, userId, window, { ignoreSkips = true
   params.push(window);
   const limitIdx = params.length;
 
+  // created_at is UTC wall time. Compare it to the window instant in UTC, not session local time.
+  const windowFilter = inOpenWindow
+    ? `AND m.created_at >= (
+         SELECT window_started_at AT TIME ZONE 'UTC'
+         FROM normalize_batch_state
+         WHERE id = 1
+       )`
+    : '';
+  const pausedFilter = excludePaused
+    ? `AND NOT EXISTS (
+         SELECT 1 FROM normalize_jobs j
+         WHERE j.user_id = COALESCE(m.user_id, 1)
+           AND j.status = 'paused'
+       )`
+    : '';
+
   const result = await db.query(
     `SELECT m.id, m.user_id, m.chat_jid, m.sender, m.sender_phone, m.message
      FROM whatsapp_messages m
@@ -618,6 +661,8 @@ async function loadPendingJobs(targetModel, userId, window, { ignoreSkips = true
        ${skipFilter}
        ${afterFilter}
        ${notBeforeFilter}
+       ${windowFilter}
+       ${pausedFilter}
      ORDER BY m.id ASC
      LIMIT $${limitIdx}`,
     params
@@ -633,15 +678,145 @@ async function loadPendingJobs(targetModel, userId, window, { ignoreSkips = true
   }));
 }
 
+async function gatherWindowJobs(targetModel, userId, { inOpenWindow = true } = {}) {
+  const outcomes = [];
+  const aiJobs = [];
+  let cursor = 0;
+  const pageSize = 200;
+  const cap = 5000;
+  while (aiJobs.length < cap) {
+    const page = await loadPendingJobs(targetModel, userId, pageSize, {
+      ignoreSkips: false,
+      minId: cursor,
+      inOpenWindow,
+      excludePaused: true
+    });
+    if (!page.length) break;
+    for (const job of page) {
+      cursor = Number(job.id);
+      if (alreadySentIds.has(Number(job.id))) continue;
+      try {
+        const skipped = await skipWithoutModel(job);
+        if (skipped) outcomes.push(skipped);
+        else aiJobs.push(job);
+      } catch (err) {
+        outcomes.push(await failExtract(job, err));
+      }
+      if (aiJobs.length >= cap) break;
+    }
+    if (page.length < pageSize) break;
+  }
+  return { outcomes, aiJobs };
+}
+
+function tallyOutcomes(outcomes, claimed) {
+  let successCount = 0;
+  let failCount = 0;
+  let rateLimited = 0;
+  let authFailed = 0;
+  const quotaHits = { gemini: 0, together: 0, openai: 0 };
+  for (const o of outcomes) {
+    if (o?.ok) successCount += 1;
+    else {
+      failCount += 1;
+      if (o?.authFailed) authFailed += 1;
+      if (o?.rateLimited) {
+        rateLimited += 1;
+        if (o.quotaProvider === 'gemini') quotaHits.gemini += 1;
+        else if (o.quotaProvider === 'together') quotaHits.together += 1;
+        else quotaHits.openai += 1;
+      }
+    }
+  }
+  return { successCount, failCount, claimed, rateLimited, authFailed, quotaHits };
+}
+
+/**
+ * One OpenAI call for the pending set. A partial claim still calls when at least one row is held.
+ * Messages the reply omits are returned for a single retry.
+ */
+async function callIntervalSlice(jobs) {
+  const claimed = await claimJobs(jobs, EXTRACT_V2_MODEL);
+  if (!claimed.length) return { outcomes: [], failed: [], called: false, held: false };
+  const part = await normalizeAiChunk(claimed, { keepOnFailure: true });
+  const held = part.length > 0 && part.every((o) => o.retry);
+  const byId = new Map(claimed.map((job) => [Number(job.id), job]));
+  const failed = [];
+  for (const outcome of part) {
+    if (!outcome?.retryable) continue;
+    const job = byId.get(Number(outcome.id));
+    if (job) failed.push(job);
+  }
+  return { outcomes: part, failed, called: true, held };
+}
+
+/**
+ * Every 20 minutes, every pending message above the id and date cutoff goes out in one call.
+ * One message is enough to call. An empty pass does not call.
+ * Ids the model omits get one more call, then they stop.
+ */
+async function processIntervalBatch(userId) {
+  await ensureBatchWindow();
+  const gathered = await gatherWindowJobs(EXTRACT_V2_MODEL, userId, { inOpenWindow: false });
+  const outcomes = gathered.outcomes;
+  if (!gathered.aiJobs.length) {
+    const skipped = outcomes.length;
+    console.info(
+      `[ai] 20-minute hit has no pending messages above the cutoff` +
+        (skipped ? ` (${skipped} duplicate or short message(s) saved without a call)` : '') +
+        '; API not called'
+    );
+    return { ...tallyOutcomes(outcomes, 0), intervalBatch: true, calledApi: false };
+  }
+
+  const minutes = Math.round(normalizeIntervalMs() / 60000);
+  const modelName = process.env.OPENAI_MODEL || process.env.EXTRACT_MODEL || 'gpt-5-nano';
+  console.info(
+    `[ai] ${minutes}-minute hit: ${gathered.aiJobs.length} pending message(s) above the cutoff in one OpenAI call (${modelName})`
+  );
+
+  const result = await callIntervalSlice(gathered.aiJobs);
+  outcomes.push(...result.outcomes);
+  let calledApi = result.called;
+  let held = result.held;
+
+  if (result.failed.length) {
+    console.info(`[ai] Retrying ${result.failed.length} failed message(s) once`);
+    const claimed = await claimJobs(result.failed, EXTRACT_V2_MODEL);
+    if (claimed.length) {
+      const part = await normalizeAiChunk(claimed, { keepOnFailure: true, finalAttempt: true });
+      outcomes.push(...part);
+      calledApi = true;
+      if (part.length > 0 && part.every((o) => o.retry)) held = true;
+    }
+  }
+
+  if (calledApi && !held) await advanceBatchWindow();
+  const final = [];
+  const byId = new Map();
+  for (const outcome of outcomes) {
+    if (outcome?.id == null) final.push(outcome);
+    else byId.set(Number(outcome.id), outcome);
+  }
+  final.push(...byId.values());
+  const tally = tallyOutcomes(final, gathered.aiJobs.length);
+  console.info(
+    `[ai] Interval batch complete: ${tally.successCount}/${gathered.aiJobs.length} normalized, ${tally.failCount} failed` +
+      (held ? '; failed call kept for the next interval' : '')
+  );
+  return { ...tally, intervalBatch: true, calledApi: calledApi && !held };
+}
+
 /**
  * Normalize a batch of pending WhatsApp messages.
- * Scraped text → OpenAI gpt-4o-mini only. No NER, gazetteer, or geocode.
+ * The live worker uses intervalBatch: one OpenAI call per 20-minute window.
  * @returns {{ successCount: number, failCount: number, claimed: number }}
  */
 async function processUnnormalizedMessages({
   batchSize = 50,
   userId = null,
-  concurrency = null
+  concurrency = null,
+  intervalBatch = false
 } = {}) {
   const cfg = getConfig();
   const targetModel = EXTRACT_V2_MODEL;
@@ -667,6 +842,8 @@ async function processUnnormalizedMessages({
 
   loadSkippedIds();
   await releaseStaleClaims(targetModel);
+
+  if (intervalBatch) return processIntervalBatch(userId);
 
   const { NORMALIZE_AI_BATCH } = require('./extract/extractor');
   const need = NORMALIZE_AI_BATCH;
@@ -776,5 +953,7 @@ module.exports = {
   releaseStaleClaims,
   tenantId,
   EXTRACT_V2_MODEL,
-  useExtractV2
+  useExtractV2,
+  ensureBatchWindow,
+  normalizeIntervalMs
 };

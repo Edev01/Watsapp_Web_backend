@@ -1,9 +1,17 @@
+const fs = require('fs');
 const path = require('path');
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const config = require('./config');
 const backend = require('./backendClient');
 const log = require('./logger');
 const { mapMessage, chatIdFromMessage } = require('./messageMapper');
+
+function isDeadPageError(err) {
+  const msg = String(err?.message || err || '');
+  return /detached Frame|Execution context was destroyed|Target closed|Session closed|Protocol error|page closed|page probe timeout|because of a navigation|Attempted to use detached/i.test(
+    msg
+  );
+}
 
 function parseProxy(proxyUrl) {
   if (!proxyUrl) return null;
@@ -37,6 +45,7 @@ class WebSession {
     this._restartTimer = null;
     this._backfillTimer = null;
     this._proxyAuthDone = false;
+    this._lastProbeAt = null;
   }
 
   buildClient() {
@@ -112,10 +121,11 @@ class WebSession {
         config.monitoredPollMs
       );
       if (this._healthTimer) clearInterval(this._healthTimer);
-      this._healthTimer = setInterval(
-        () => this.reportHealth().catch(() => {}),
-        60_000
-      );
+      this._healthTimer = setInterval(() => {
+        this.probePage()
+          .catch((err) => log.warn({ userId: this.userId, err: err.message }, 'probe failed'))
+          .finally(() => this.reportHealth().catch(() => {}));
+      }, 60_000);
     });
 
     client.on('auth_failure', (msg) => {
@@ -174,6 +184,45 @@ class WebSession {
     }
   }
 
+  notePageFailure(err, where) {
+    if (!isDeadPageError(err)) return false;
+    if (this._stopping || this._restarting) return true;
+    log.warn(
+      { userId: this.userId, where, err: err.message },
+      'whatsapp page died — restarting this session'
+    );
+    this.ready = false;
+    this._backfilling = false;
+    this.reportHealth({
+      warning: 'WhatsApp page died — restarting this session'
+    }).catch(() => {});
+    this.scheduleRestart();
+    return true;
+  }
+
+  async probePage() {
+    if (!this.ready || !this.client || this._restarting || this._stopping || this._backfilling) return;
+    const page = this.client.pupPage;
+    if (!page || (typeof page.isClosed === 'function' && page.isClosed())) {
+      this.notePageFailure(new Error('page closed'), 'probe');
+      return;
+    }
+    let timer;
+    try {
+      await Promise.race([
+        page.evaluate(() => true),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('page probe timeout')), 15000);
+        })
+      ]);
+      this._lastProbeAt = Date.now();
+    } catch (err) {
+      this.notePageFailure(err, 'probe');
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   scheduleRestart() {
     if (this._restartTimer || this._restarting || this._stopping) return;
     this._restartTimer = setTimeout(() => {
@@ -195,11 +244,62 @@ class WebSession {
     }, 20000);
   }
 
+  sessionPath() {
+    return path.join(config.sessionsDir, `user_${this.userId}`);
+  }
+
+  hasAuthCreds() {
+    const root = this.sessionPath();
+    if (!fs.existsSync(root)) return false;
+    try {
+      const walk = (dir) => {
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+          const p = path.join(dir, ent.name);
+          if (ent.isDirectory()) {
+            if (walk(p)) return true;
+          } else if (/session|creds|Default/i.test(ent.name) || ent.name.endsWith('.json')) {
+            return true;
+          }
+        }
+        return false;
+      };
+      return walk(root);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  wipeAuth() {
+    const root = this.sessionPath();
+    try {
+      if (fs.existsSync(root)) fs.rmSync(root, { recursive: true, force: true });
+      log.info({ userId: this.userId }, 'wiped LocalAuth session folder');
+    } catch (err) {
+      log.warn({ userId: this.userId, err: err.message }, 'wipeAuth failed');
+    }
+  }
+
   async start() {
+    if (this.client && !this._stopping) {
+      log.info({ userId: this.userId, ready: this.ready }, 'session already started');
+      return { userId: this.userId, ready: this.ready, status: this.ready ? 'connected' : 'starting' };
+    }
     this._stopping = false;
     this._proxyAuthDone = false;
     this.client = this.buildClient();
     await this.client.initialize();
+    return { userId: this.userId, ready: this.ready, status: this.ready ? 'connected' : 'starting' };
+  }
+
+  async forceFreshQr() {
+    await this.stop();
+    this.wipeAuth();
+    try {
+      await backend.resetClaimToWaiting(this.userId);
+    } catch (err) {
+      log.warn({ userId: this.userId, err: err.message }, 'resetClaimToWaiting failed');
+    }
+    return this.start();
   }
 
   async restart() {
@@ -216,11 +316,16 @@ class WebSession {
     try {
       if (old) await old.destroy();
     } catch (_) {}
+    let failed = false;
     try {
       await this.start();
+    } catch (err) {
+      failed = true;
+      log.error({ userId: this.userId, err: err.message }, 'restart failed');
     } finally {
       this._restarting = false;
     }
+    if (failed) this.scheduleRestart();
   }
 
   async refreshMonitored() {
@@ -271,19 +376,195 @@ class WebSession {
       this._livePosted += 1;
       log.debug({ userId: this.userId, chatId: meta.jid, id: mapped.id }, 'live posted');
     } catch (err) {
+      if (this.notePageFailure(err, 'live')) return;
       log.warn({ userId: this.userId, err: err.message }, 'live post failed');
     }
   }
 
-  async runBackfill(reason = 'cron') {
+  /**
+   * Classify WA messages after sinceEpoch (filter reasons + keys for DB compare).
+   */
+  async diagnoseDrop({ jids, sinceEpoch, fetchLimit = 5000 } = {}) {
+    if (!this.ready || !this.client) {
+      const err = new Error('session not ready');
+      err.status = 503;
+      throw err;
+    }
+    const { isCommonJunkMessage } = require('./messageFilter');
+    let userMessageFingerprint = null;
+    let userMessageBodyFingerprint = null;
+    try {
+      ({ userMessageFingerprint, userMessageBodyFingerprint } = require('/home/omer/whatsapp_scrapper_backend/contentFingerprint'));
+    } catch (_) {
+      try {
+        ({ userMessageFingerprint, userMessageBodyFingerprint } = require('../../Watsapp_Web_backend/contentFingerprint'));
+      } catch (__) {}
+    }
+    const want = Array.isArray(jids) && jids.length ? jids.map(String) : null;
+    await this.refreshMonitored();
+    const targets = want
+      ? want.map((jid) => ({ jid, name: this.monitoredMeta(jid).name || jid }))
+      : [...this.monitored.values()];
+
+    const results = [];
+    for (const meta of targets) {
+      const chat = await this.client.getChatById(meta.jid);
+      if (!chat) {
+        results.push({ jid: meta.jid, name: meta.name, error: 'chat not found' });
+        continue;
+      }
+      const raw = await chat.fetchMessages({ limit: fetchLimit });
+      const typeCounts = {};
+      const buckets = {
+        actualAfterCutoff: 0,
+        emptyOrMediaOnly: 0,
+        junkFiltered: 0,
+        wouldIngest: 0,
+        sampleJunk: [],
+        sampleEmpty: [],
+        sampleWouldIngest: [],
+        wouldIngestKeys: []
+      };
+
+      for (const m of raw) {
+        const ts = Number(m.timestamp) || 0;
+        if (!ts || ts <= sinceEpoch) continue;
+        buckets.actualAfterCutoff += 1;
+        const t = String(m.type || 'unknown');
+        typeCounts[t] = (typeCounts[t] || 0) + 1;
+        const text = String(m.body || '').trim();
+        const id = m.id?.id || null;
+        if (!text) {
+          buckets.emptyOrMediaOnly += 1;
+          if (buckets.sampleEmpty.length < 6) {
+            buckets.sampleEmpty.push({ id, type: t, hasMedia: !!m.hasMedia, ts });
+          }
+          continue;
+        }
+        if (isCommonJunkMessage(text)) {
+          buckets.junkFiltered += 1;
+          if (buckets.sampleJunk.length < 8) {
+            buckets.sampleJunk.push({ id, type: t, ts, preview: text.slice(0, 100) });
+          }
+          continue;
+        }
+        buckets.wouldIngest += 1;
+        const fullFp = userMessageFingerprint
+          ? userMessageFingerprint(this.userId, text)
+          : null;
+        const bodyFp = userMessageBodyFingerprint
+          ? userMessageBodyFingerprint(this.userId, text)
+          : null;
+        buckets.wouldIngestKeys.push({
+          id,
+          ts,
+          fullFp,
+          bodyFp,
+          preview: text.slice(0, 80)
+        });
+        if (buckets.sampleWouldIngest.length < 5) {
+          buckets.sampleWouldIngest.push({ id, type: t, ts, preview: text.slice(0, 80) });
+        }
+      }
+
+      const hitFloor = raw.length >= fetchLimit;
+      const oldestInFetch = raw.length
+        ? Math.min(...raw.map((x) => Number(x.timestamp) || Infinity))
+        : null;
+      results.push({
+        jid: meta.jid,
+        name: meta.name || chat.name || meta.jid,
+        fetchedFromWa: raw.length,
+        mayBeTruncated: hitFloor && oldestInFetch != null && oldestInFetch > sinceEpoch,
+        typeCounts,
+        ...buckets
+      });
+    }
+    return { userId: this.userId, sinceEpoch, results };
+  }
+
+  /**
+   * Raw WhatsApp Web store count after sinceEpoch (unix sec).
+   * No junk filter, no DB dedupe — what is actually in the Web session.
+   */
+  async countRawSince({ jids, sinceEpoch, fetchLimit = 3000 } = {}) {
+    if (!this.ready || !this.client) {
+      const err = new Error('session not ready');
+      err.status = 503;
+      throw err;
+    }
+    const want = Array.isArray(jids) && jids.length ? jids.map(String) : null;
+    await this.refreshMonitored();
+    const targets = want
+      ? want.map((jid) => ({ jid, name: this.monitoredMeta(jid).name || jid }))
+      : [...this.monitored.values()];
+
+    const results = [];
+    for (const meta of targets) {
+      try {
+        const chat = await this.client.getChatById(meta.jid);
+        if (!chat) {
+          results.push({ jid: meta.jid, name: meta.name, error: 'chat not found' });
+          continue;
+        }
+        const raw = await chat.fetchMessages({ limit: fetchLimit });
+        let total = 0;
+        let withText = 0;
+        let emptyOrMedia = 0;
+        let oldestTs = null;
+        let newestTs = null;
+        for (const m of raw) {
+          const ts = Number(m.timestamp) || 0;
+          if (!ts || ts <= sinceEpoch) continue;
+          total += 1;
+          const text = String(m.body || '').trim();
+          if (text) withText += 1;
+          else emptyOrMedia += 1;
+          if (oldestTs == null || ts < oldestTs) oldestTs = ts;
+          if (newestTs == null || ts > newestTs) newestTs = ts;
+        }
+        const hitFloor = raw.length >= fetchLimit;
+        const oldestInFetch = raw.length
+          ? Math.min(...raw.map((m) => Number(m.timestamp) || Infinity))
+          : null;
+        results.push({
+          jid: meta.jid,
+          name: meta.name || chat.name || meta.jid,
+          fetchedFromWa: raw.length,
+          fetchLimit,
+          mayBeTruncated: hitFloor && oldestInFetch != null && oldestInFetch > sinceEpoch,
+          actualCountAfterCutoff: total,
+          withTextBody: withText,
+          emptyOrMediaOnly: emptyOrMedia,
+          oldestAfterCutoff: oldestTs,
+          newestAfterCutoff: newestTs
+        });
+      } catch (err) {
+        results.push({ jid: meta.jid, name: meta.name, error: err.message });
+      }
+    }
+    return {
+      userId: this.userId,
+      sinceEpoch,
+      results
+    };
+  }
+
+  /**
+   * Reconcile true misses: fetch WA store, diff wa_key_id vs DB, POST only missing.
+   */
+  async runReconcile(reason = 'cron') {
     if (!this.ready || this._backfilling) {
-      log.info({ userId: this.userId, reason, ready: this.ready }, 'backfill skipped');
-      return;
+      log.info({ userId: this.userId, reason, ready: this.ready }, 'reconcile skipped');
+      return { skipped: true };
     }
     this._backfilling = true;
     const sinceSec = Math.floor((Date.now() - config.backfillHours * 3600 * 1000) / 1000);
     let chatsDone = 0;
-    let msgsPosted = 0;
+    let missingFound = 0;
+    let addedTotal = 0;
+    let skippedTotal = 0;
+    const chatResults = [];
 
     log.info(
       {
@@ -291,59 +572,146 @@ class WebSession {
         reason,
         hours: config.backfillHours,
         monitored: this.monitored.size,
-        fetchLimit: config.backfillFetchLimit
+        fetchLimit: Math.min(config.backfillFetchLimit, 800)
       },
-      'backfill start'
+      'reconcile start'
     );
 
     try {
       await this.refreshMonitored();
       for (const meta of this.monitored.values()) {
+        const row = {
+          jid: meta.jid,
+          name: meta.name,
+          fetched: 0,
+          inWindow: 0,
+          alreadyInDb: 0,
+          missing: 0,
+          added: 0,
+          skipped: 0
+        };
         try {
           const chat = await this.client.getChatById(meta.jid);
           if (!chat) {
+            row.error = 'chat not found';
+            chatResults.push(row);
             log.warn({ jid: meta.jid }, 'chat not found in Web store');
             continue;
           }
-          const raw = await chat.fetchMessages({ limit: config.backfillFetchLimit });
-          const batch = [];
+          const fetchLimit = Math.min(config.backfillFetchLimit, 800);
+          const raw = await chat.fetchMessages({ limit: fetchLimit });
+          row.fetched = raw.length;
+
+          const existingKeys = new Set(
+            await backend.getWaKeys(this.userId, meta.jid, sinceSec)
+          );
+          row.alreadyInDb = existingKeys.size;
+
+          const missing = [];
           for (const m of raw) {
             const ts = Number(m.timestamp) || 0;
             if (ts < sinceSec) continue;
+            row.inWindow += 1;
             const mapped = mapMessage(m);
-            if (mapped) batch.push(mapped);
+            if (!mapped) continue;
+            const key = String(mapped.wa_key_id || mapped.id || '');
+            if (!key || existingKeys.has(key)) continue;
+            missing.push(mapped);
+            existingKeys.add(key); // avoid dupes within this fetch
           }
-          if (batch.length) {
-            for (let i = 0; i < batch.length; i += 40) {
-              const slice = batch.slice(i, i + 40);
-              await backend.postMessages(this.userId, {
+          row.missing = missing.length;
+          missingFound += missing.length;
+
+          for (let i = 0; i < missing.length; i += 40) {
+            const slice = missing.slice(i, i + 40);
+            try {
+              const res = await backend.postMessages(this.userId, {
                 chatId: meta.jid,
                 chatName: meta.name,
                 messages: slice
               });
-              msgsPosted += slice.length;
+              const added = Number(res?.data?.addedCount || 0);
+              const skipped = Number(res?.data?.skippedCount || 0);
+              row.added += added;
+              row.skipped += skipped;
+              addedTotal += added;
+              skippedTotal += skipped;
+              if (added < slice.length) {
+                log.info(
+                  {
+                    userId: this.userId,
+                    jid: meta.jid,
+                    batch: slice.length,
+                    added,
+                    skipped,
+                    msg: res?.message
+                  },
+                  'reconcile batch result'
+                );
+              }
+            } catch (err) {
+              log.warn(
+                { userId: this.userId, jid: meta.jid, err: err.message, batch: slice.length },
+                'reconcile batch failed'
+              );
             }
           }
+
           chatsDone += 1;
+          chatResults.push(row);
           log.info(
-            { userId: this.userId, jid: meta.jid, fetched: raw.length, kept: batch.length },
-            'backfill chat'
+            {
+              userId: this.userId,
+              jid: meta.jid,
+              fetched: row.fetched,
+              inWindow: row.inWindow,
+              missing: row.missing,
+              added: row.added,
+              skipped: row.skipped
+            },
+            'reconcile chat'
           );
         } catch (err) {
+          row.error = err.message;
+          chatResults.push(row);
           log.warn(
             { userId: this.userId, jid: meta.jid, err: err.message },
-            'backfill chat failed'
+            'reconcile chat failed'
           );
+          if (this.notePageFailure(err, 'reconcile')) break;
         }
       }
-      this._backfillPosted += msgsPosted;
-      log.info({ userId: this.userId, reason, chatsDone, msgsPosted }, 'backfill done');
+      this._backfillPosted += addedTotal;
+      log.info(
+        {
+          userId: this.userId,
+          reason,
+          chatsDone,
+          missingFound,
+          addedTotal,
+          skippedTotal
+        },
+        'reconcile done'
+      );
       await this.reportHealth({
-        lastBackfill: { reason, chatsDone, msgsPosted, at: new Date().toISOString() }
+        lastReconcile: {
+          reason,
+          chatsDone,
+          missingFound,
+          addedTotal,
+          skippedTotal,
+          at: new Date().toISOString()
+        }
       });
+      return { chatsDone, missingFound, addedTotal, skippedTotal, chats: chatResults };
     } finally {
       this._backfilling = false;
     }
+  }
+
+  async runBackfill(reason = 'cron') {
+    // Backfill is now wa_key_id reconcile (true-miss catch-up).
+    return this.runReconcile(reason);
   }
 
   async reportHealth(extra = {}) {
@@ -365,18 +733,43 @@ class WebSession {
     } catch (_) {}
   }
 
-  async stop() {
+  async stop({ logout = false } = {}) {
     this._stopping = true;
+    this._restarting = false;
     if (this._restartTimer) clearTimeout(this._restartTimer);
+    this._restartTimer = null;
     if (this._backfillTimer) clearTimeout(this._backfillTimer);
+    this._backfillTimer = null;
     if (this._monitorTimer) clearInterval(this._monitorTimer);
+    this._monitorTimer = null;
     if (this._healthTimer) clearInterval(this._healthTimer);
+    this._healthTimer = null;
     this.ready = false;
-    if (this.client) {
+    const old = this.client;
+    this.client = null;
+    if (old) {
       try {
-        await this.client.destroy();
+        if (logout && typeof old.logout === 'function') await old.logout();
+      } catch (_) {}
+      try {
+        await old.destroy();
       } catch (_) {}
     }
+    if (logout) this.wipeAuth();
+    return { userId: this.userId, status: 'stopped' };
+  }
+
+  toPublic() {
+    return {
+      userId: this.userId,
+      ready: this.ready,
+      status: this.ready ? 'connected' : this.client ? 'starting' : 'stopped',
+      monitored: this.monitored.size,
+      livePosted: this._livePosted,
+      backfillPosted: this._backfillPosted,
+      hasAuth: this.hasAuthCreds(),
+      lastProbeAt: this._lastProbeAt ? new Date(this._lastProbeAt).toISOString() : null
+    };
   }
 }
 

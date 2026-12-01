@@ -58,9 +58,22 @@ module.exports = {
   postMessages(userId, { chatId, chatName, messages }) {
     return request('POST', '/api/scraped-chats/messages', {
       userId,
-      timeoutMs: 25000,
+      timeoutMs: 60000,
       body: { userId, chatId, jid: chatId, chatName, name: chatName, messages }
     });
+  },
+
+  async getWaKeys(userId, chatJid, sinceEpoch = 0) {
+    const q = new URLSearchParams({
+      chatJid: String(chatJid),
+      sinceEpoch: String(sinceEpoch || 0)
+    });
+    const json = await request('GET', `/api/scraped-chats/wa-keys?${q}`, {
+      userId,
+      timeoutMs: 30000
+    });
+    const keys = json?.data?.keys;
+    return Array.isArray(keys) ? keys : [];
   },
 
   async getMonitored(userId) {
@@ -69,6 +82,23 @@ module.exports = {
       timeoutMs: 12000
     });
     return Array.isArray(json?.data) ? json.data : [];
+  },
+
+  async getClaimSessions() {
+    try {
+      const json = await request('GET', '/api/qr/sessions?worker=1', { timeoutMs: 20000 });
+      return Array.isArray(json?.data) ? json.data : [];
+    } catch (err) {
+      if (err.status === 404) return [];
+      throw err;
+    }
+  },
+
+  resetClaimToWaiting(userId) {
+    return request('POST', '/api/qr/reset-waiting', {
+      userId,
+      body: { userId, user_id: userId }
+    });
   },
 
   postScrapeHealth(userId, payload) {

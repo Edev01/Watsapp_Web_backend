@@ -1,6 +1,6 @@
 const db = require('../db');
 const { getConfig, getConfigSafe } = require('./config');
-const { processUnnormalizedMessages, useExtractV2 } = require('./normalizer');
+const { processUnnormalizedMessages, useExtractV2, ensureBatchWindow, normalizeIntervalMs } = require('./normalizer');
 
 async function generateAndStoreEmbeddings(opts) {
   try {
@@ -428,62 +428,48 @@ async function drainOnce(preferredUserId = null) {
   };
 }
 
+async function waitInterval(ms) {
+  const deadline = Date.now() + ms;
+  while (!shuttingDown) {
+    const left = deadline - Date.now();
+    if (left <= 0) return;
+    const wait = armWake();
+    const timeout = new Promise((resolve) => setTimeout(() => resolve('tick'), Math.min(left, 15000)));
+    const raced = await Promise.race([wait, timeout]);
+    if (raced !== 'tick') consumePendingWake();
+    if (shuttingDown) return;
+  }
+}
+
 async function runLoop() {
   const cfg = getConfig();
   ensureLlmClient();
+  const minutes = Math.round(normalizeIntervalMs() / 60000);
   console.info(
-    `[pipeline] Worker started (extract-v2=${useExtractV2()} model=${cfg.defaultModel}, concurrency=${cfg.normalizeConcurrency}, mode=${cfg.pipelineMode})`
+    `[pipeline] Worker started (extract-v2=${useExtractV2()} model=${cfg.defaultModel}, mode=${cfg.pipelineMode}). ` +
+      `OpenAI is called once every ${minutes} minutes with every pending message above the cutoff, in one batch.`
   );
+  await ensureBatchWindow();
 
   while (!shuttingDown) {
-    let preferred = consumePendingWake();
-    if (preferred === undefined) {
-      const wait = armWake();
-      const timeout = new Promise((resolve) =>
-        setTimeout(() => resolve('__timeout__'), cfg.pollIntervalMs)
-      );
-      const raced = await Promise.race([wait, timeout]);
-      if (raced === '__timeout__') {
-        preferred = consumePendingWake(); // may still be undefined
-      } else {
-        preferred = raced; // null | number
-        pendingWakeUser = undefined;
-      }
-    }
-
+    console.info(`[pipeline] Waiting ${minutes} minutes before the next OpenAI call`);
+    await waitInterval(normalizeIntervalMs());
     if (shuttingDown) break;
     if (runLock) continue;
 
     runLock = true;
     stats.running = true;
     try {
-      let idleWaves = 0;
-      // undefined → poll all queued jobs; null/number → hint user
-      let wakeUser = preferred === undefined ? null : preferred;
-
-      while (!shuttingDown && idleWaves < 2) {
-        const result = await drainOnce(wakeUser);
-        wakeUser = null;
-        stats.lastRun = new Date().toISOString();
-        stats.lastNormalized = result.normalized;
-        stats.lastEmbedded = result.embedded;
-        stats.totalNormalized += result.normalized;
-        stats.totalEmbedded += result.embedded;
-        stats.lastError = result.embedError || null;
-        stats.currentUserId = null;
-
-        if (result.normalized === 0 && result.embedded === 0 && !result.hadJob) {
-          idleWaves += 1;
-        } else if (result.normalized === 0 && result.hadJob) {
-          idleWaves += 1;
-        } else {
-          idleWaves = 0;
-        }
-      }
+      const result = await processUnnormalizedMessages({ intervalBatch: true });
+      stats.lastRun = new Date().toISOString();
+      stats.lastNormalized = result.successCount || 0;
+      stats.lastEmbedded = 0;
+      stats.totalNormalized += result.successCount || 0;
+      stats.lastError = null;
+      stats.currentUserId = null;
     } catch (err) {
       stats.lastError = err.message;
-      console.error('[pipeline] Drain failed:', err);
-      await new Promise((r) => setTimeout(r, 5000));
+      console.error('[pipeline] Interval batch failed:', err);
     } finally {
       stats.running = false;
       runLock = false;
@@ -525,8 +511,6 @@ function startPipelineWorker() {
       started = false;
     });
   });
-  // Kick an initial drain after boot
-  setTimeout(() => wakePipeline(), 1500);
   return { started: true, already: false };
 }
 
