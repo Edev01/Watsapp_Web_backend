@@ -135,6 +135,25 @@ function societyForms(token) {
 }
 
 /** Boundary-safe "street/road 10" / "st/rd 10" (not 100, not 10th, not St 10.60 sizes). */
+/**
+ * OR of LIKE/ILIKE '%term%' clauses. One clause per term so a trigram index
+ * can answer each term. ILIKE ANY(array) does not use that index.
+ */
+function likeOr(expr, values, params, { ilike = false } = {}) {
+  const parts = [];
+  const seen = new Set();
+  const op = ilike ? 'ILIKE' : 'LIKE';
+  for (const raw of values || []) {
+    const s = String(raw || '').trim().toLowerCase();
+    if (s.length < 3 || seen.has(s)) continue;
+    seen.add(s);
+    params.push(`%${s}%`);
+    parts.push(`${expr} ${op} $${params.length}`);
+  }
+  if (!parts.length) return 'FALSE';
+  return parts.length === 1 ? parts[0] : `(${parts.join(' OR ')})`;
+}
+
 function buildStreetRegex(num) {
   const n = String(parseInt(num, 10));
   // Negative lookahead: reject Street 100 and St/Rd 10.60 (size decimals)
@@ -450,19 +469,14 @@ function buildSmartLocationSql(parsed, searchableExpr, params) {
 
   const mustClauses = [];
   for (const group of parsed.mustGroups || []) {
-    const patterns = group.map((v) => `%${v}%`);
-    params.push(patterns);
-    mustClauses.push(`${searchableExpr} ILIKE ANY($${params.length})`);
+    mustClauses.push(likeOr(searchableExpr, group, params));
   }
 
-  // Place-only aliases (Main Central Drive under Khayaban) — never match raw chat dumps
-  const placeExpr =
-    `LOWER(CONCAT_WS(' ', COALESCE(n.city,''), COALESCE(n.area,''), COALESCE(n.vicinity,'')))`;
+  // Place-only aliases (Main Central Drive under Khayaban) — city / area / vicinity only.
   const placeClauses = [];
   for (const group of parsed.placeOnlyGroups || []) {
-    const patterns = group.map((v) => `%${v}%`);
-    params.push(patterns);
-    placeClauses.push(`${placeExpr} ILIKE ANY($${params.length})`);
+    const arms = ['n.area', 'n.vicinity', 'n.city'].map((col) => likeOr(col, group, params, { ilike: true }));
+    placeClauses.push(`(${arms.join(' OR ')})`);
   }
   for (const re of parsed.searchRegexes || []) {
     params.push(re);
@@ -739,6 +753,7 @@ function interpretDhaSearch(raw) {
 module.exports = {
   parseSmartLocationQuery,
   buildSmartLocationSql,
+  likeOr,
   buildPhaseRegex,
   buildStreetRegex,
   textHasPhase,

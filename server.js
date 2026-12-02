@@ -13,7 +13,7 @@ const { listUsers, getUserDetail, usageSummary, parseUsageQuery } = require('./a
 const { filterAndSortProperties, PROPERTY_STATUSES, normalizePropertyStatus, isValidPropertyStatus, expandLocationQuery } = require('./propertyHelper');
 const { userMessageFingerprint, userMessageBodyFingerprint } = require('./contentFingerprint');
 const { setExtraLocalities, correctLocalityTypos, canonicalizePlaceText, normalizePlaceKey, isKhayabanFamilyToken } = require('./pakistanLocalities');
-const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, interpretDhaSearch, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId } = require('./smartLocationSearch');
+const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, interpretDhaSearch, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr } = require('./smartLocationSearch');
 const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea } = require('./ai/googlePhaseMap');
 const {
   interpretBtkSearch,
@@ -2768,12 +2768,7 @@ function phaseAreaSql(parsed, searchable, params) {
   const phaseIdx = params.length;
   params.push(buildPhaseRegex(want));
   const reIdx = params.length;
-  const areas = (parsed.googlePhaseAreas || []).map((name) => `%${String(name).toLowerCase()}%`);
-  let areaClause = 'FALSE';
-  if (areas.length) {
-    params.push(areas);
-    areaClause = `${searchable} LIKE ANY($${params.length})`;
-  }
+  const areaClause = likeOr(searchable, parsed.googlePhaseAreas || [], params);
   params.push(buildOtherPhaseRegex(want));
   const otherIdx = params.length;
   const placeLine = listingPlaceLineSql('n');
@@ -2794,8 +2789,7 @@ function phaseAreaSql(parsed, searchable, params) {
 }
 
 function dhaAllSql(parsed, searchable, params) {
-  params.push(['%dha%', '%defence%', '%defense%', '%defance%', '%d.h.a%', '%dck%']);
-  const dhaIdx = params.length;
+  const wordClause = likeOr(searchable, ['dha', 'defence', 'defense', 'defance', 'd.h.a', 'dck'], params);
   // Drop Bahria / generic junk that sometimes lands in google_phase area sets.
   const areas = (parsed.googlePhaseAreas || [])
     .map((name) => String(name || '').trim())
@@ -2805,17 +2799,14 @@ function dhaAllSql(parsed, searchable, params) {
       if (/\b(bahria|btk|precinct)\b/.test(k)) return false;
       if (/^(tower|estate|area|commercial|comm|street|st|lane|road)$/.test(k)) return false;
       return true;
-    })
-    .map((name) => `%${name.toLowerCase()}%`);
-  let areaClause = 'FALSE';
-  if (areas.length) {
-    params.push(areas);
-    areaClause = `${searchable} LIKE ANY($${params.length})`;
-  }
+    });
+  // A stored phase is the indexed DHA set. Area names cover listings that
+  // never got a phase number. Cap the OR so planning stays under a second.
+  const areaClause = likeOr(searchable, areas.slice(0, 80), params);
   const placeLine = listingPlaceLineSql('n');
   return {
     sql:
-      ` AND (${searchable} ILIKE ANY($${dhaIdx}) OR ${areaClause})` +
+      ` AND (n.phase IS NOT NULL OR ${wordClause} OR ${areaClause})` +
       ` AND ${placeLine} !~* 'defen[cs]e\\s+view'` +
       ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND ${placeLine} !~* '\\m(dha|d\\\\.h\\\\.a)\\M')` +
       // Bare "dha" must not pull Bahria Town / precinct cards (area list used to include "bahria").
@@ -2982,12 +2973,8 @@ async function buildPropertySearchWhere(filters, userId) {
     }
 
     // Match this listing, not every other offer in the same WhatsApp message.
-    const phaseText = `CASE WHEN n.phase IS NOT NULL THEN 'phase ' || n.phase::text ELSE '' END`;
-    const searchable =
-      `LOWER(CONCAT_WS(' ', COALESCE(n.area,''), COALESCE(n.vicinity,''), COALESCE(n.city,''), ` +
-      `COALESCE(n.location_text,''), COALESCE(n.street_text,''), ${phaseText}, ` +
-      `COALESCE(n.summary,''), COALESCE(n.listing_excerpt,''), ` +
-      `COALESCE(array_to_string(n.place_tags, ' '), '')))`;
+    // search_text is that same place string, maintained on write and trigram-indexed.
+    const searchable = `n.search_text`;
 
     const built = parsedLocation.regionMode === 'phase'
       ? phaseAreaSql(parsedLocation, searchable, params)
@@ -3001,10 +2988,8 @@ async function buildPropertySearchWhere(filters, userId) {
       queryText += built.sql;
     } else {
       const variants = expandLocationQuery(location);
-      const patterns = (variants.length ? variants : [location]).map((v) => `%${v}%`);
-      params.push(patterns);
-      const patternIdx = params.length;
-      queryText += ` AND ${searchable} ILIKE ANY($${patternIdx})`;
+      const patterns = variants.length ? variants : [location];
+      queryText += ` AND ${likeOr(searchable, patterns, params)}`;
     }
   }
 
@@ -3220,6 +3205,11 @@ function resolveSearchFilters(req) {
     maxLimit
   );
   const offset = Math.max(Number.isFinite(requestedOffset) ? requestedOffset : 0, 0);
+  const afterRaw = parseInt(
+    rawFilters.afterId ?? rawFilters.after_id ?? queryFilters.afterId ?? queryFilters.after_id ?? '',
+    10
+  );
+  const afterId = Number.isFinite(afterRaw) && afterRaw > 0 ? afterRaw : null;
 
   const skipCountRaw = rawFilters.skipCount ?? queryFilters.skipCount;
   const skipCount =
@@ -3228,7 +3218,7 @@ function resolveSearchFilters(req) {
     String(skipCountRaw || '').toLowerCase() === 'true' ||
     String(skipCountRaw || '') === '1';
 
-  return { filters, userId, limit, offset, skipCount, rawFilters, queryFilters };
+  return { filters, userId, limit, offset, skipCount, afterId, rawFilters, queryFilters };
 }
 
 /** Exact match count — same WHERE as property search (no LIMIT). */
@@ -3311,7 +3301,7 @@ function listingMatchesAreaChip(row, label) {
  * Never return the full Google/static map list.
  */
 function filterPhaseAreasByInventory(candidates, rows, regionMode) {
-  const pool = Array.isArray(rows) ? rows : [];
+  const pool = (Array.isArray(rows) ? rows : []).slice(0, 400);
   if (!pool.length) return [];
 
   const mode = String(regionMode || '');
@@ -3345,11 +3335,94 @@ function filterPhaseAreasByInventory(candidates, rows, regionMode) {
   return labels.filter((label) => pool.some((row) => listingMatchesAreaChip(row, label)));
 }
 
+async function hydrateSearchMessages(cards) {
+  const list = Array.isArray(cards) ? cards : [];
+  const ids = [...new Set(list.map((card) => Number(card.whatsappMessageId || card.whatsapp_message_id)).filter((id) => id > 0))];
+  if (!ids.length) return list;
+  const { rows } = await db.query(
+    `SELECT id, message FROM whatsapp_messages WHERE id = ANY($1::int[])`,
+    [ids]
+  );
+  const byId = new Map(rows.map((row) => [Number(row.id), row.message || '']));
+  for (const card of list) {
+    const id = Number(card.whatsappMessageId || card.whatsapp_message_id);
+    if (byId.has(id)) card.rawMessage = byId.get(id);
+  }
+  return list;
+}
+
+function narrowSearchRows(rows, parsedLocation, regionClass, filters) {
+  let next = Array.isArray(rows) ? rows : [];
+
+  if (parsedLocation && String(parsedLocation.regionMode || '').startsWith('btk')) {
+    next = next.filter((r) => btkSearchKeeps(r, parsedLocation));
+  } else if (regionClass && regionClass.mode === 'phase' && parsedLocation && parsedLocation.phaseNumber != null) {
+    const want = parsedLocation.phaseNumber;
+    const areas = parsedLocation.googlePhaseAreas || [];
+    next = next.filter((r) => phaseSearchKeeps(r, want, areas));
+  } else if (regionClass && regionClass.terms && regionClass.terms.length && regionClass.mode !== 'none') {
+    next = next.filter((r) => listingMatchesRegionTerms(r, regionClass.terms));
+  }
+
+  if (parsedLocation && parsedLocation.expandedPhaseParent) {
+    const qLow = String(parsedLocation.rawQuery || filters.location || '').toLowerCase();
+    if (!/\bbahria\b/.test(qLow)) {
+      next = next.filter((r) => {
+        const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''}`.toLowerCase();
+        if (/\bbahria\b/.test(place) && !/\b(dha|defence|defense)\b/.test(place)) return false;
+        return true;
+      });
+    }
+  }
+
+  if (parsedLocation && parsedLocation.regionMode === 'dha-all') {
+    next = next.filter((r) => {
+      if (isDefenceViewPlace(r) || isCliftonOnlyPlace(r)) return false;
+      const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''} ${(r.place_tags || []).join(' ')}`.toLowerCase();
+      if (/\b(bahria|btk)\b/.test(place) || /\bprecincts?\b/.test(place)) return false;
+      if (/(^|[^a-z0-9])p[\.\-\s]?\d{1,2}[a-z]?\b/i.test(place) && !/\b(dha|defence|defense)\b/.test(place)) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  if (parsedLocation && String(parsedLocation.regionMode || '').startsWith('btk')) {
+    next = next.filter((r) => {
+      const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''} ${(r.place_tags || []).join(' ')}`.toLowerCase();
+      const bahria = /\b(bahria|btk|precincts?)\b/.test(place) || /(^|[^a-z0-9])p[\.\-\s]?\d{1,2}[a-z]?\b/i.test(place);
+      const dha = /\b(dha|d\.h\.a|defence|defense)\b/.test(place) || r.phase != null;
+      if (dha && !bahria) return false;
+      return true;
+    });
+  }
+
+  if (parsedLocation && parsedLocation.phaseNumber != null) {
+    const want = parsedLocation.phaseNumber;
+    const qLow = String(parsedLocation.rawQuery || filters.location || '').toLowerCase();
+    const queryMentionsBahria = /\bbahria\b/.test(qLow);
+    next = next.filter((r) => {
+      if (!queryMentionsBahria) {
+        const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''}`.toLowerCase();
+        if (/\bbahria\b/.test(place) && !/\b(dha|defence|defense)\b/.test(place)) return false;
+      }
+      return phaseSearchKeeps(r, want, parsedLocation.googlePhaseAreas || []);
+    });
+  }
+
+  if (parsedLocation && parsedLocation.streetNumber != null) {
+    const wantStreet = parsedLocation.streetNumber;
+    next = next.filter((r) => textHasStreet(streetMatchText(r), wantStreet));
+  }
+
+  return next;
+}
+
 const runPropertySearch = async (req) => {
   // Warm place_regions seed once (non-blocking if fails)
   ensurePlaceRegionsSeeded().catch(() => {});
 
-  const { filters, userId, limit, offset, skipCount } = resolveSearchFilters(req);
+  const { filters, userId, limit, offset, skipCount, afterId } = resolveSearchFilters(req);
   if (!userId) {
     const err = new Error('userId is required');
     err.statusCode = 400;
@@ -3361,179 +3434,148 @@ const runPropertySearch = async (req) => {
     userId
   );
 
-  // Exact total before limit — skip when FE sends skipCount (pagination / browse)
-  let totalMatched = null;
-  if (!skipCount) {
-    const countResult = await db.query(`SELECT COUNT(*)::int AS hits ${whereSql}`, params);
-    totalMatched = countResult.rows[0]?.hits || 0;
-  }
+  // Full match count runs beside the first page. Later pages skip it.
+  const countPromise = skipCount
+    ? Promise.resolve(null)
+    : db.query(`SELECT COUNT(*)::int AS hits ${whereSql}`, params).then((r) => r.rows[0]?.hits || 0);
 
-  // Oversample so content-dedupe + junk/phase guards can still fill `limit` after offset
-  const need = offset + limit;
-  const hasLocation = Boolean(String(filters.location || '').trim());
-  const locationHeavy = Boolean(
-    parsedLocation &&
-      (parsedLocation.phaseNumber != null ||
-        parsedLocation.streetNumber != null ||
-        (parsedLocation.mustGroups || []).length ||
-        (parsedLocation.placeOnlyGroups || []).length ||
-        parsedLocation.regionMode)
+  const wantChips = !afterId && parsedLocation && (
+    parsedLocation.regionMode === 'phase'
+    || parsedLocation.regionMode === 'dha-all'
+    || String(parsedLocation.regionMode || '').startsWith('btk')
   );
-  // Location/region/phase: pull user's full property window so relevant cards aren't truncated
-  const fetchLimit = !hasLocation
-    ? Math.min(Math.max(need * 20, 20000), 25000)
-    : Math.min(Math.max(need * 20, 20000, locationHeavy ? 25000 : 8000), 25000);
+  const chipPromise = wantChips
+    ? db.query(
+        `SELECT n.area, n.vicinity, n.city, n.place_tags, n.phase, n.location_text, n.street_text,
+                LEFT(COALESCE(n.listing_excerpt, ''), 400) AS listing_excerpt
+         ${whereSql}
+         ORDER BY n.id DESC
+         LIMIT 400`,
+        params
+      ).then((r) => r.rows).catch(() => [])
+    : Promise.resolve([]);
 
-  let queryText = `
-    SELECT * FROM (
-      SELECT n.id, COALESCE(n.whatsapp_message_id, m.id) AS whatsapp_message_id, COALESCE(n.chat_jid, m.chat_jid) AS chat_jid, n.purpose, n.city, n.area, n.vicinity,
+  const selectList = `
+             n.id, COALESCE(n.whatsapp_message_id, m.id) AS whatsapp_message_id, COALESCE(n.chat_jid, m.chat_jid) AS chat_jid, n.purpose, n.city, n.area, n.vicinity,
              n.property_type, n.property_sub_type, n.size, n.size_value, n.size_unit, n.price,
              COALESCE(NULLIF(TRIM(n.contact_number), ''), NULLIF(TRIM(m.sender_phone), '')) AS contact_number,
              n.summary, n.property_status, n.created_at, n.category, n.intent, n.sentiment,
              n.listing_index, n.listing_excerpt, n.place_tags, n.phase, n.phase_max,
              n.listing_kind, n.price_flagged, n.price_flag_reason,
              n.location_text, n.street_text,
-             m.message AS raw_message,
+             LEFT(COALESCE(NULLIF(TRIM(n.listing_excerpt), ''), NULLIF(TRIM(n.summary), ''), m.message), 800) AS raw_message,
              m.timestamp AS message_timestamp, m.from_me, m.user_id,
              m.seq_in_chat, m.seq_in_chat AS "seqInChat",
              chat.name AS chat_name,
-             chat.name AS "chatName"
-      ${whereSql}
-      ORDER BY n.id DESC, n.whatsapp_message_id DESC, COALESCE(n.listing_index, 0) ASC
-    ) uniq
-    ORDER BY uniq.id DESC LIMIT $${params.length + 1}`;
-  const fetchParams = [...params, fetchLimit];
+             chat.name AS "chatName"`;
+
+  const sortOpts = {
+    ...filters,
+    scrapedMessageId: parsedLocation && parsedLocation.regionMode === 'message-id'
+      ? parsedLocation.messageId
+      : null,
+    // Keep SQL order (newest id first) so the cursor can walk the whole match.
+    sortBy: 'Relevance'
+  };
 
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL statement_timeout = '45s'");
-    const dbResult = await client.query(queryText, fetchParams);
-    await client.query('COMMIT');
 
-    let rows = dbResult.rows;
+    const fetchChunk = async (cursor, chunkSize) => {
+      const qParams = [...params];
+      let cursorSql = '';
+      if (cursor) {
+        qParams.push(cursor);
+        cursorSql = ` AND n.id < $${qParams.length}`;
+      }
+      qParams.push(chunkSize);
+      const sql = `
+        SELECT ${selectList}
+        ${whereSql}
+        ${cursorSql}
+        ORDER BY n.id DESC, n.whatsapp_message_id DESC, COALESCE(n.listing_index, 0) ASC
+        LIMIT $${qParams.length}`;
+      const result = await client.query(sql, qParams);
+      return result.rows;
+    };
 
-    if (parsedLocation && parsedLocation.regionMode === 'message-id') {
-      rows = rows.map((r) => {
-        if (r.id != null) return r;
-        return {
-          ...r,
-          id: 0,
-          whatsapp_message_id: parsedLocation.messageId,
-          summary: 'Not normalized yet',
-          listing_excerpt: null,
-          property_status: 'AVAILABLE'
-        };
-      });
-    }
+    // Walk newest-first until this page is full. The next request continues
+    // after nextCursor, so the whole match is reachable one page at a time.
+    const chunkSize = Math.min(Math.max(limit * 2, 80), 250);
+    // afterId walks forward. A bare offset still skips that many cards so an
+    // older client can page through the full match.
+    const skip = afterId ? 0 : Math.max(offset, 0);
+    const need = skip + limit;
+    let cursor = afterId || null;
+    let scanned = [];
+    let page = [];
+    let nextCursor = cursor;
+    let hasMore = false;
+    let scans = 0;
+    const maxScan = Math.min(Math.max(need + 500, 2500), 20000);
 
-    // Phase search: this card's phase, not a sibling offer in the same chat.
-    if (parsedLocation && String(parsedLocation.regionMode || '').startsWith('btk')) {
-      rows = rows.filter((r) => btkSearchKeeps(r, parsedLocation));
-    } else if (regionClass && regionClass.mode === 'phase' && parsedLocation && parsedLocation.phaseNumber != null) {
-      const want = parsedLocation.phaseNumber;
-      const areas = parsedLocation.googlePhaseAreas || [];
-      rows = rows.filter((r) => phaseSearchKeeps(r, want, areas));
-    } else if (regionClass && regionClass.terms && regionClass.terms.length && regionClass.mode !== 'none') {
-      rows = rows.filter((r) => listingMatchesRegionTerms(r, regionClass.terms));
-    }
-
-    // Bahria guard for expanded DHA phase parents (phaseNumber cleared for child OR)
-    if (parsedLocation && parsedLocation.expandedPhaseParent) {
-      const qLow = String(parsedLocation.rawQuery || filters.location || '').toLowerCase();
-      const queryMentionsBahria = /\bbahria\b/.test(qLow);
-      if (!queryMentionsBahria) {
-        rows = rows.filter((r) => {
-          const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''}`.toLowerCase();
-          if (/\bbahria\b/.test(place) && !/\b(dha|defence|defense)\b/.test(place)) {
-            return false;
-          }
-          return true;
+    while (scans < maxScan) {
+      const batch = await fetchChunk(cursor, chunkSize);
+      if (!batch.length) {
+        page = filterAndSortProperties(scanned, sortOpts).slice(skip, skip + limit);
+        hasMore = false;
+        break;
+      }
+      scans += batch.length;
+      const lastRawId = Number(batch[batch.length - 1].id);
+      let rows = batch;
+      if (parsedLocation && parsedLocation.regionMode === 'message-id') {
+        rows = rows.map((r) => {
+          if (r.id != null) return r;
+          return {
+            ...r,
+            id: 0,
+            whatsapp_message_id: parsedLocation.messageId,
+            summary: 'Not normalized yet',
+            listing_excerpt: null,
+            property_status: 'AVAILABLE'
+          };
         });
+      }
+      rows = narrowSearchRows(rows, parsedLocation, regionClass, filters);
+      if (rows.length) scanned.push(...rows);
+      const deduped = filterAndSortProperties(scanned, sortOpts);
+      const batchFull = batch.length === chunkSize;
+      if (deduped.length > need) {
+        page = deduped.slice(skip, skip + limit);
+        nextCursor = Number(page[page.length - 1].id) || lastRawId;
+        hasMore = true;
+        break;
+      }
+      cursor = lastRawId;
+      nextCursor = lastRawId;
+      if (!batchFull) {
+        page = deduped.slice(skip, skip + limit);
+        hasMore = false;
+        break;
+      }
+      if (deduped.length === need) {
+        page = deduped.slice(skip, skip + limit);
+        hasMore = true;
+        break;
       }
     }
 
-    if (parsedLocation && parsedLocation.regionMode === 'dha-all') {
-      rows = rows.filter((r) => {
-        if (isDefenceViewPlace(r) || isCliftonOnlyPlace(r)) return false;
-        const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''} ${(r.place_tags || []).join(' ')}`.toLowerCase();
-        // DHA search must not surface Bahria Town / precinct inventory.
-        if (/\b(bahria|btk)\b/.test(place) || /\bprecincts?\b/.test(place)) return false;
-        if (/(^|[^a-z0-9])p[\.\-\s]?\d{1,2}[a-z]?\b/i.test(place) && !/\b(dha|defence|defense)\b/.test(place)) {
-          return false;
-        }
-        return true;
-      });
+    if (!page.length && scanned.length) {
+      const deduped = filterAndSortProperties(scanned, sortOpts);
+      page = deduped.slice(skip, skip + limit);
+      hasMore = deduped.length > skip + page.length || scans >= maxScan;
+      if (page.length) nextCursor = Number(page[page.length - 1].id) || nextCursor;
     }
 
-    if (parsedLocation && String(parsedLocation.regionMode || '').startsWith('btk')) {
-      rows = rows.filter((r) => {
-        const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''} ${(r.place_tags || []).join(' ')}`.toLowerCase();
-        const bahria = /\b(bahria|btk|precincts?)\b/.test(place) || /(^|[^a-z0-9])p[\.\-\s]?\d{1,2}[a-z]?\b/i.test(place);
-        const dha = /\b(dha|d\.h\.a|defence|defense)\b/.test(place) || r.phase != null;
-        // Bahria search must not surface pure DHA Defence cards.
-        if (dha && !bahria) return false;
-        return true;
-      });
-    }
+    await client.query('COMMIT');
+    let totalMatched = null;
+    try { totalMatched = await countPromise; } catch (_) { totalMatched = null; }
 
-    if (parsedLocation && parsedLocation.phaseNumber != null) {
-      const want = parsedLocation.phaseNumber;
-      const qLow = String(parsedLocation.rawQuery || filters.location || '').toLowerCase();
-      const queryMentionsBahria = /\bbahria\b/.test(qLow);
-      rows = rows.filter((r) => {
-        const structured = [r.area, r.vicinity, r.listing_excerpt, r.summary]
-          .map((x) => String(x || ''))
-          .join(' ');
-        // Bare "Phase 8" in this product means DHA — not Bahria Town Phase 8
-        if (!queryMentionsBahria) {
-          const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''}`.toLowerCase();
-          if (/\bbahria\b/.test(place) && !/\b(dha|defence|defense)\b/.test(place)) {
-            return false;
-          }
-        }
-        return phaseSearchKeeps(r, want, parsedLocation.googlePhaseAreas || []);
-      });
-    }
-
-    if (parsedLocation && parsedLocation.streetNumber != null) {
-      const wantStreet = parsedLocation.streetNumber;
-      // Use this listing's place fields only — never raw WhatsApp body
-      // (sibling offers in the same message would false-match Road/Street N).
-      rows = rows.filter((r) => textHasStreet(streetMatchText(r), wantStreet));
-    }
-
-    // Relevance rank the pool — do NOT slice to limit yet (dedupe needs headroom)
-    if (
-      parsedLocation &&
-      (parsedLocation.phaseNumber != null ||
-        parsedLocation.streetNumber != null ||
-        (parsedLocation.mustGroups || []).length ||
-        (parsedLocation.placeOnlyGroups || []).length ||
-        (parsedLocation.searchRegexes || []).length ||
-        parsedLocation.regionMode)
-    ) {
-      rows = rows
-        .map((r) => ({ ...r, _score: scoreLocationMatch(r, parsedLocation) }))
-        .sort((a, b) => b._score - a._score || b.id - a.id);
-    }
-
-    const deduped = filterAndSortProperties(rows, {
-      ...filters,
-      scrapedMessageId: parsedLocation && parsedLocation.regionMode === 'message-id'
-        ? parsedLocation.messageId
-        : null,
-      // Keep newest / relevance order already applied above when location search
-      sortBy: parsedLocation ? 'Relevance' : filters.sortBy
-    });
-
-    const properties = deduped.slice(offset, offset + limit);
-
-    // Price/area filters run in JS — SQL COUNT would over-report; use post-filter pool size
-    const hasJsRangeFilters = ['priceMin', 'priceMax', 'areaMin', 'areaMax'].some(
-      (k) => filters[k] !== undefined && filters[k] !== null && String(filters[k]).trim() !== ''
-    );
-    const effectiveTotal = hasJsRangeFilters ? deduped.length : totalMatched;
+    const properties = page;
+    await hydrateSearchMessages(properties);
 
     const candidateAreas = parsedLocation && (
       parsedLocation.regionMode === 'phase'
@@ -3544,10 +3586,10 @@ const runPropertySearch = async (req) => {
         ? parsedLocation.phaseAreaLabels
         : (parsedLocation.googlePhaseAreas || []))
       : [];
-    // Chips = sub-areas that actually appear in this result inventory (not the full Google/static map).
+    const chipRows = wantChips ? await chipPromise : [];
     const phaseAreas = filterPhaseAreasByInventory(
       candidateAreas,
-      deduped,
+      chipRows.length ? chipRows : properties,
       parsedLocation && parsedLocation.regionMode
     );
     return {
@@ -3555,10 +3597,11 @@ const runPropertySearch = async (req) => {
       userId,
       limit,
       offset,
-      totalMatched: effectiveTotal,
-      // Unique cards in the fetched/deduped pool (better UX than raw SQL dups)
-      uniqueInPool: deduped.length,
+      totalMatched,
+      uniqueInPool: properties.length,
       totalReturned: properties.length,
+      hasMore,
+      nextCursor: hasMore ? nextCursor : null,
       phaseAreas,
       phaseNumber: phaseAreas.length || (parsedLocation && parsedLocation.regionMode === 'phase')
         ? parsedLocation.phaseNumber
@@ -3566,6 +3609,8 @@ const runPropertySearch = async (req) => {
       properties
     };
   } catch (err) {
+    countPromise.catch(() => {});
+    chipPromise.catch(() => {});
     try { await client.query('ROLLBACK'); } catch (_) {}
     throw err;
   } finally {
@@ -3584,6 +3629,8 @@ const handlePropertyFilter = async (req, res) => {
       limit,
       offset,
       uniqueInPool,
+      hasMore,
+      nextCursor,
       phaseAreas,
       phaseNumber,
       userId: searchUserId
@@ -3610,6 +3657,8 @@ const handlePropertyFilter = async (req, res) => {
       totalMatched: totalMatched != null ? totalMatched : uniqueInPool != null ? uniqueInPool : enriched.length,
       totalReturned: totalReturned != null ? totalReturned : enriched.length,
       uniqueInPool: uniqueInPool != null ? uniqueInPool : enriched.length,
+      hasMore: Boolean(hasMore),
+      nextCursor: nextCursor != null ? nextCursor : null,
       limit: limit != null ? limit : enriched.length,
       offset: offset != null ? offset : 0,
       phaseAreas: Array.isArray(phaseAreas) ? phaseAreas : [],
@@ -3794,6 +3843,8 @@ const handleDashboardSearch = async (req, res) => {
       limit,
       offset,
       uniqueInPool,
+      hasMore,
+      nextCursor,
       phaseAreas,
       phaseNumber,
       userId: searchUserId
@@ -3818,6 +3869,8 @@ const handleDashboardSearch = async (req, res) => {
       limit: limit != null ? limit : results.length,
       offset: offset != null ? offset : 0,
       uniqueInPool: uniqueInPool != null ? uniqueInPool : results.length,
+      hasMore: Boolean(hasMore),
+      nextCursor: nextCursor != null ? nextCursor : null,
       phaseAreas: Array.isArray(phaseAreas) ? phaseAreas : [],
       phaseNumber: phaseNumber != null ? phaseNumber : null,
       results

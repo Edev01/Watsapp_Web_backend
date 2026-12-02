@@ -421,12 +421,12 @@ function dedupeListings(items) {
   const seenId = new Set();
   const seenFp = new Set();
   const seenMsgExcerpt = new Set();
-  const seenBodyOnly = [];
+  const seenBodyOnly = new Set();
   const out = [];
 
   const isBodyDup = (key) => {
     if (!key) return false;
-    return seenBodyOnly.includes(key);
+    return seenBodyOnly.has(key);
   };
 
   for (const item of items) {
@@ -452,7 +452,7 @@ function dedupeListings(items) {
     const bodyOnly = bodyExactKey(pickListingBodyText(item));
     if (bodyOnly) {
       if (isBodyDup(bodyOnly)) continue;
-      seenBodyOnly.push(bodyOnly);
+      seenBodyOnly.add(bodyOnly);
     }
 
     const fp = listingFingerprint(item);

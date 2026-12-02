@@ -414,7 +414,63 @@ async function runMigrationSteps(client) {
     `INSERT INTO subscriptions (user_id, status, amount_pkr)
      SELECT id, 'complimentary', 0 FROM users
       WHERE LOWER(COALESCE(role, 'user')) = 'admin'
-     ON CONFLICT (user_id) DO NOTHING`
+     ON CONFLICT (user_id) DO NOTHING`,
+    // Precomputed place text so area search can use a trigram index instead of
+    // building CONCAT_WS for every listing on each query.
+    `DO $$ BEGIN
+       IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'normalized_messages') THEN
+         BEGIN
+           ALTER TABLE normalized_messages ADD COLUMN IF NOT EXISTS search_text TEXT;
+           CREATE INDEX IF NOT EXISTS idx_nm_phase ON normalized_messages (phase);
+         EXCEPTION WHEN insufficient_privilege THEN
+           RAISE NOTICE 'skip normalized_messages search_text column: not table owner';
+         END;
+       END IF;
+     END $$`,
+    `CREATE OR REPLACE FUNCTION set_nm_search_text() RETURNS trigger AS $fn$
+     BEGIN
+       NEW.search_text := lower(concat_ws(' ',
+         COALESCE(NEW.area, ''),
+         COALESCE(NEW.vicinity, ''),
+         COALESCE(NEW.city, ''),
+         COALESCE(NEW.location_text, ''),
+         COALESCE(NEW.street_text, ''),
+         CASE WHEN NEW.phase IS NOT NULL THEN 'phase ' || NEW.phase::text ELSE '' END,
+         COALESCE(NEW.summary, ''),
+         COALESCE(NEW.listing_excerpt, ''),
+         COALESCE(array_to_string(NEW.place_tags, ' '), '')
+       ));
+       RETURN NEW;
+     END;
+     $fn$ LANGUAGE plpgsql`,
+    `DO $$ BEGIN
+       IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'normalized_messages') THEN
+         BEGIN
+           DROP TRIGGER IF EXISTS trg_nm_search_text ON normalized_messages;
+           CREATE TRIGGER trg_nm_search_text
+             BEFORE INSERT OR UPDATE OF area, vicinity, city, location_text, street_text, phase, phase_max, summary, listing_excerpt, place_tags
+             ON normalized_messages
+             FOR EACH ROW EXECUTE PROCEDURE set_nm_search_text();
+           UPDATE normalized_messages
+              SET search_text = lower(concat_ws(' ',
+                COALESCE(area, ''),
+                COALESCE(vicinity, ''),
+                COALESCE(city, ''),
+                COALESCE(location_text, ''),
+                COALESCE(street_text, ''),
+                CASE WHEN phase IS NOT NULL THEN 'phase ' || phase::text ELSE '' END,
+                COALESCE(summary, ''),
+                COALESCE(listing_excerpt, ''),
+                COALESCE(array_to_string(place_tags, ' '), '')
+              ))
+            WHERE search_text IS NULL;
+           CREATE INDEX IF NOT EXISTS idx_nm_search_text_trgm
+             ON normalized_messages USING gin (search_text gin_trgm_ops);
+         EXCEPTION WHEN insufficient_privilege THEN
+           RAISE NOTICE 'skip normalized_messages search_text index: not table owner';
+         END;
+       END IF;
+     END $$`
   ];
 
   for (const sql of steps) {
