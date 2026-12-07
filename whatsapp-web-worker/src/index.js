@@ -96,6 +96,13 @@ function parseUserIdFromPath(urlPath) {
 }
 
 async function pollClaims() {
+  for (const session of sessions.values()) {
+    try {
+      session.recoverIfStuck();
+    } catch (err) {
+      log.warn({ userId: session.userId, err: err.message }, 'stuck recover failed');
+    }
+  }
   if (!config.autoStartFromClaims || claimPollBusy) return;
   claimPollBusy = true;
   try {

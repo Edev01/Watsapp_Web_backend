@@ -3997,47 +3997,67 @@ app.get('/api/places/suggest', authenticateToken, async (req, res) => {
     const filterSql = appendCommonFilters(params);
 
     const likeParts = [];
+    const seenTerms = new Set();
     for (const term of searchTerms) {
-      params.push(`%${term}%`);
-      const idx = params.length;
-      likeParts.push(
-        `(LOWER(COALESCE(n.city,'')) LIKE $${idx} OR LOWER(COALESCE(n.area,'')) LIKE $${idx} OR LOWER(COALESCE(n.vicinity,'')) LIKE $${idx})`
-      );
+      const s = String(term || '').trim().toLowerCase();
+      if (s.length < 2 || seenTerms.has(s)) continue;
+      seenTerms.add(s);
+      params.push(`%${s}%`);
+      likeParts.push(`n.search_text LIKE $${params.length}`);
     }
-    const placeMatchSql = `(${likeParts.join(' OR ')})`;
-    const baseWhere = `
-      FROM normalized_messages n
-      INNER JOIN whatsapp_messages m ON m.id = n.whatsapp_message_id
-      WHERE m.user_id = $1 AND n.is_property IS TRUE
-      ${filterSql}
-    `;
+    const placeMatchSql = likeParts.length ? `(${likeParts.join(' OR ')})` : 'FALSE';
 
+    // One indexed pass over search_text, then name the places on those rows.
     const sql = `
+      WITH matched AS MATERIALIZED (
+        SELECT NULLIF(TRIM(n.city), '') AS city,
+               NULLIF(TRIM(n.area), '') AS area,
+               NULLIF(TRIM(n.vicinity), '') AS vicinity,
+               NULLIF(TRIM(n.location_text), '') AS location_text,
+               n.phase
+        FROM normalized_messages n
+        INNER JOIN whatsapp_messages m ON m.id = n.whatsapp_message_id
+        WHERE m.user_id = $1
+          AND n.is_property IS TRUE
+          AND ${placeMatchSql}
+          ${filterSql}
+      )
       SELECT name, kind, hits FROM (
-        SELECT LOWER(TRIM(n.city)) AS name, 'city' AS kind, COUNT(*)::int AS hits
-        ${baseWhere}
-          AND n.city IS NOT NULL AND TRIM(n.city) <> ''
-          AND ${placeMatchSql}
-        GROUP BY LOWER(TRIM(n.city))
+        SELECT LOWER(city) AS name, 'city' AS kind, COUNT(*)::int AS hits
+        FROM matched WHERE city IS NOT NULL GROUP BY LOWER(city)
         UNION ALL
-        SELECT LOWER(TRIM(n.area)) AS name, 'area' AS kind, COUNT(*)::int AS hits
-        ${baseWhere}
-          AND n.area IS NOT NULL AND TRIM(n.area) <> ''
-          AND ${placeMatchSql}
-        GROUP BY LOWER(TRIM(n.area))
+        SELECT LOWER(area), 'area', COUNT(*)::int
+        FROM matched WHERE area IS NOT NULL GROUP BY LOWER(area)
         UNION ALL
-        SELECT LOWER(TRIM(n.vicinity)) AS name, 'street' AS kind, COUNT(*)::int AS hits
-        ${baseWhere}
-          AND n.vicinity IS NOT NULL AND TRIM(n.vicinity) <> ''
-          AND ${placeMatchSql}
-        GROUP BY LOWER(TRIM(n.vicinity))
+        SELECT LOWER(vicinity), 'street', COUNT(*)::int
+        FROM matched WHERE vicinity IS NOT NULL GROUP BY LOWER(vicinity)
+        UNION ALL
+        SELECT LOWER(location_text), 'vicinity', COUNT(*)::int
+        FROM matched
+        WHERE location_text IS NOT NULL AND LENGTH(location_text) BETWEEN 2 AND 40
+        GROUP BY LOWER(location_text)
+        UNION ALL
+        SELECT 'phase ' || phase::text, 'phase', COUNT(*)::int
+        FROM matched WHERE phase IS NOT NULL GROUP BY phase
       ) t
-      WHERE LENGTH(name) BETWEEN 2 AND 80
+      WHERE name IS NOT NULL AND LENGTH(name) BETWEEN 2 AND 80
       ORDER BY hits DESC, name ASC
-      LIMIT 120
+      LIMIT 80
     `;
 
-    const dbResult = await db.query(sql, params);
+    const client = await db.pool.connect();
+    let dbResult;
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL statement_timeout = '2500'");
+      dbResult = await client.query(sql, params);
+      await client.query('COMMIT');
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw err;
+    } finally {
+      client.release();
+    }
     const byKey = new Map();
 
     const addSuggestion = (rawName, kind, hits = 0, { parent = false } = {}) => {
@@ -4088,52 +4108,17 @@ app.get('/api/places/suggest', authenticateToken, async (req, res) => {
       addSuggestion(row.name, row.kind, row.hits);
     }
 
-    if (queryWantsKhayaban || queryWantsDha) {
-      // Parent hits MUST equal search totals for the same filters + location label
-      const baseFilters = {
-        purpose: String(req.query.purpose || ''),
-        city: String(req.query.city || ''),
-        propertyType: String(req.query.propertyType || req.query.property_type || ''),
-        propertySubType: String(req.query.propertySubType || req.query.property_sub_type || ''),
-        status: String(req.query.status || req.query.propertyStatus || req.query.property_status || '')
-      };
-
-      if (queryWantsKhayaban) {
-        try {
-          const hits = await countPropertySearch({ ...baseFilters, location: 'Khayaban' }, userId);
-          if (hits > 0) addSuggestion('Khayaban', 'group', hits, { parent: true });
-        } catch (err) {
-          console.warn('khayaban suggest count failed:', err.message);
-        }
-      }
-
-      if (queryWantsDha || queryWantsKhayaban) {
-        try {
-          const hits = await countPropertySearch({ ...baseFilters, location: 'DHA' }, userId);
-          if (hits > 0) addSuggestion('DHA', 'group', hits, { parent: true });
-        } catch (err) {
-          console.warn('dha suggest count failed:', err.message);
-        }
-      }
+    const matchedSomething = dbResult.rows.length > 0;
+    if (matchedSomething && queryWantsKhayaban) {
+      addSuggestion('Khayaban', 'group', 1, { parent: true });
+    }
+    if (matchedSomething && (queryWantsDha || queryWantsKhayaban)) {
+      addSuggestion('DHA', 'group', 1, { parent: true });
     }
 
     if (queryWantsBtk) {
-      const baseFilters = {
-        purpose: String(req.query.purpose || ''),
-        city: String(req.query.city || ''),
-        propertyType: String(req.query.propertyType || req.query.property_type || ''),
-        propertySubType: String(req.query.propertySubType || req.query.property_sub_type || ''),
-        status: String(req.query.status || req.query.propertyStatus || req.query.property_status || '')
-      };
-      try {
-        const hits = await countPropertySearch({ ...baseFilters, location: 'BTK' }, userId);
-        addSuggestion('Bahria Town Karachi', 'group', hits, { parent: true });
-        addSuggestion('BTK', 'group', hits, { parent: true });
-      } catch (err) {
-        console.warn('btk suggest count failed:', err.message);
-        addSuggestion('Bahria Town Karachi', 'group', 0, { parent: true });
-        addSuggestion('BTK', 'group', 0, { parent: true });
-      }
+      addSuggestion('Bahria Town Karachi', 'group', 1, { parent: true });
+      addSuggestion('BTK', 'group', 1, { parent: true });
       const intent = btkSuggestIntent || interpretBtkSearch('BTK');
       const labels = (intent && intent.kind !== 'btk-all' && intent.chips && intent.chips.length)
         ? intent.chips
@@ -4141,13 +4126,29 @@ app.get('/api/places/suggest', authenticateToken, async (req, res) => {
       for (const label of labels) addSuggestion(label, 'area', 0);
     }
 
+    const termInLabel = (label) => {
+      const labelLower = String(label || '').toLowerCase();
+      const key = normalizePlaceKey(labelLower);
+      return searchTerms.some((t) => {
+        const needle = String(t || '').toLowerCase();
+        if (!needle) return false;
+        return labelLower.includes(needle) || key.includes(normalizePlaceKey(needle));
+      });
+    };
+
     const scored = [...byKey.values()].map((s) => {
       const labelLower = s.label.toLowerCase();
+      const contains = termInLabel(s.label);
       const prefix = searchTerms.some(
         (t) => labelLower.startsWith(t) || normalizePlaceKey(labelLower).startsWith(normalizePlaceKey(t))
       );
+      // A co-occurring city (Karachi on every DHA row) must not bury the place names.
+      const cityPenalty = s.kind === 'city' && !contains && !s.parent ? -100000 : 0;
       const parentBoost = s.parent ? 5000 : 0;
-      return { ...s, score: parentBoost + (prefix ? 1000 : 0) + s.hits };
+      return {
+        ...s,
+        score: cityPenalty + parentBoost + (prefix ? 2000 : 0) + (contains ? 400 : 0) + Math.min(s.hits, 500)
+      };
     });
 
     scored.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));

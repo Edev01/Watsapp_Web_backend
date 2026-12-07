@@ -37,6 +37,8 @@ module.exports = {
   logLevel: process.env.LOG_LEVEL || 'info',
   monitoredPollMs: parseInt(process.env.MONITORED_POLL_MS || '30000', 10),
   claimPollMs: parseInt(process.env.CLAIM_POLL_MS || '8000', 10),
+  /** Not-ready session with no QR for this long is restarted. Auth on disk is kept. */
+  qrStallMs: Math.max(30000, parseInt(process.env.QR_STALL_MS || '90000', 10) || 90000),
   autoStartFromClaims: String(process.env.AUTO_START_FROM_CLAIMS || '1') !== '0',
   maxLiveSessions: parseInt(process.env.MAX_LIVE_SESSIONS || '8', 10),
   skipAdminUserId: 1

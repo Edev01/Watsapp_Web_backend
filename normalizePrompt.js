@@ -58,7 +58,7 @@ Each listing must contain:
   "city": null,
   "area": null,
   "vicinity": null,
-  "size": null,
+  "size": null,image.png
   "size_value": null,
   "size_unit": null,
   "price": null,

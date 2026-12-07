@@ -13,6 +13,11 @@ function isDeadPageError(err) {
   );
 }
 
+function isProfileBusyError(err) {
+  const msg = String(err?.message || err || '');
+  return /already running|userDataDir|SingletonLock|browser is already running/i.test(msg);
+}
+
 function parseProxy(proxyUrl) {
   if (!proxyUrl) return null;
   try {
@@ -46,6 +51,49 @@ class WebSession {
     this._backfillTimer = null;
     this._proxyAuthDone = false;
     this._lastProbeAt = null;
+    this._startedAt = 0;
+    this._lastQrAt = 0;
+    this._stallTimer = null;
+  }
+
+  /** Kill only the Chrome that holds this user's profile. Other accounts stay up. */
+  releaseStuckBrowser() {
+    const needle = `user_${this.userId}/session-portal_${this.userId}`;
+    let names;
+    try {
+      names = fs.readdirSync('/proc');
+    } catch (_) {
+      return 0;
+    }
+    let killed = 0;
+    for (const name of names) {
+      if (!/^\d+$/.test(name)) continue;
+      let cmd = '';
+      try {
+        cmd = fs.readFileSync(`/proc/${name}/cmdline`, 'utf8');
+      } catch (_) {
+        continue;
+      }
+      if (!cmd.includes(needle) || !cmd.includes('chrome')) continue;
+      try {
+        process.kill(Number(name), 'SIGKILL');
+        killed += 1;
+      } catch (_) {}
+    }
+    if (killed) {
+      log.warn({ userId: this.userId, killed }, 'killed stuck Chrome for this session');
+    }
+    return killed;
+  }
+
+  async destroyClient(client) {
+    if (!client) return;
+    await Promise.race([
+      Promise.resolve()
+        .then(() => client.destroy())
+        .catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 8000))
+    ]);
   }
 
   buildClient() {
@@ -85,6 +133,7 @@ class WebSession {
 
     client.on('qr', async (qr) => {
       if (!isCurrent()) return;
+      this._lastQrAt = Date.now();
       try {
         await this.ensureProxyAuth(proxy);
         // Post the raw pairing string (same as Baileys). The portal renders it with
@@ -233,6 +282,34 @@ class WebSession {
     }, 5000);
   }
 
+  /**
+   * A browser can sit in memory with ready=false and never emit a QR
+   * (profile lock, hung inject). start() then keeps returning "already started".
+   * Restart this session only. Saved auth is not deleted.
+   */
+  recoverIfStuck() {
+    if (this.ready || this._stopping || this._restarting || !this.client) return false;
+    const mark = this._lastQrAt || this._startedAt || 0;
+    if (!mark) return false;
+    const silentMs = Date.now() - mark;
+    if (silentMs < config.qrStallMs) return false;
+    if (this._stallTimer) return false;
+    log.warn(
+      { userId: this.userId, silentMs },
+      'no QR while session not ready — restarting this browser'
+    );
+    this._stallTimer = setTimeout(() => {
+      this._stallTimer = null;
+      if (this.ready || this._stopping || this._restarting || !this.client) return;
+      const latest = this._lastQrAt || this._startedAt || 0;
+      if (!latest || Date.now() - latest < config.qrStallMs) return;
+      this.restart().catch((err) =>
+        log.error({ userId: this.userId, err: err.message }, 'stall restart failed')
+      );
+    }, 1000);
+    return true;
+  }
+
   scheduleBackfill(reason, client) {
     if (this._backfillTimer) clearTimeout(this._backfillTimer);
     this._backfillTimer = setTimeout(() => {
@@ -286,8 +363,24 @@ class WebSession {
     }
     this._stopping = false;
     this._proxyAuthDone = false;
-    this.client = this.buildClient();
-    await this.client.initialize();
+    this.ready = false;
+    const client = this.buildClient();
+    this.client = client;
+    this._startedAt = Date.now();
+    this._lastQrAt = 0;
+    try {
+      await client.initialize();
+    } catch (err) {
+      if (this.client === client) {
+        this.client = null;
+        await this.destroyClient(client);
+        if (isProfileBusyError(err)) this.releaseStuckBrowser();
+      }
+      throw err;
+    }
+    if (this.client !== client) {
+      return { userId: this.userId, ready: this.ready, status: 'replaced' };
+    }
     return { userId: this.userId, ready: this.ready, status: this.ready ? 'connected' : 'starting' };
   }
 
@@ -313,9 +406,8 @@ class WebSession {
     const old = this.client;
     this.client = null;
     this.ready = false;
-    try {
-      if (old) await old.destroy();
-    } catch (_) {}
+    await this.destroyClient(old);
+    this.releaseStuckBrowser();
     let failed = false;
     try {
       await this.start();
@@ -744,6 +836,8 @@ class WebSession {
     this._monitorTimer = null;
     if (this._healthTimer) clearInterval(this._healthTimer);
     this._healthTimer = null;
+    if (this._stallTimer) clearTimeout(this._stallTimer);
+    this._stallTimer = null;
     this.ready = false;
     const old = this.client;
     this.client = null;
