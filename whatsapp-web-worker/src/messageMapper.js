@@ -11,7 +11,8 @@ function mapMessage(msg) {
   const id = msg.id?.id || msg.id?._serialized || null;
   if (!id) return null;
 
-  const tsSec = Number(msg.timestamp) || Math.floor(Date.now() / 1000);
+  const tsSec = Number(msg.timestamp);
+  if (!Number.isFinite(tsSec) || tsSec < 1e9) return null;
   const fromMe = !!msg.fromMe;
   const author =
     msg.author ||

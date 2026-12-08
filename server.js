@@ -1663,6 +1663,15 @@ app.get('/api/scraped-chats/monitored', async (req, res) => {
   }
 });
 
+/** WhatsApp send time in unix seconds. Empty when the value is missing, so the caller keeps NOW(). */
+function whatsappEpochSeconds(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const sec = n > 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+  if (sec < 1e9 || sec > 2e10) return '';
+  return String(sec);
+}
+
 // 9. Post Scraped Chat Messages (Canonical JID matching to prevent duplicate recipient creation)
 app.post('/api/scraped-chats/messages', async (req, res) => {
   const { chatId, chatName, messages, jid, name } = req.body;
@@ -1827,7 +1836,10 @@ app.post('/api/scraped-chats/messages', async (req, res) => {
           if (row.waKeyId) {
             seenKeysToAck.push({
               waKeyId: String(row.waKeyId),
-              contentFingerprint: fullFp || null
+              contentFingerprint: fullFp || null,
+              seenAtEpoch: whatsappEpochSeconds(
+                row.messageEpoch != null ? row.messageEpoch : row.timestamp
+              )
             });
             priorWaKeys.add(String(row.waKeyId));
           }
@@ -1899,13 +1911,23 @@ app.post('/api/scraped-chats/messages', async (req, res) => {
           const ackValues = [];
           let ap = 1;
           for (const ack of seenKeysToAck) {
-            ackValues.push(`($${ap++},$${ap++},$${ap++},$${ap++})`);
-            ackParams.push(userId, canonicalJid, ack.waKeyId, ack.contentFingerprint);
+            ackValues.push(
+              `($${ap++},$${ap++},$${ap++},$${ap++},COALESCE(to_timestamp(NULLIF($${ap++}::text, '')::double precision), NOW()))`
+            );
+            ackParams.push(
+              userId,
+              canonicalJid,
+              ack.waKeyId,
+              ack.contentFingerprint,
+              ack.seenAtEpoch || ''
+            );
           }
           await client.query(
-            `INSERT INTO whatsapp_seen_wa_keys (user_id, chat_jid, wa_key_id, content_fingerprint)
+            `INSERT INTO whatsapp_seen_wa_keys (user_id, chat_jid, wa_key_id, content_fingerprint, seen_at)
              VALUES ${ackValues.join(',')}
-             ON CONFLICT (user_id, chat_jid, wa_key_id) DO NOTHING`,
+             ON CONFLICT (user_id, chat_jid, wa_key_id) DO UPDATE
+             SET seen_at = EXCLUDED.seen_at
+             WHERE EXCLUDED.seen_at < whatsapp_seen_wa_keys.seen_at`,
             ackParams
           );
         }
@@ -1917,7 +1939,9 @@ app.post('/api/scraped-chats/messages', async (req, res) => {
         const values = [];
         let p = 1;
         for (const row of uniqueRows) {
-          const epochText = /^[0-9]{10}$/.test(String(row.timestamp)) ? String(row.timestamp) : '';
+          const epochText = whatsappEpochSeconds(
+            row.messageEpoch != null ? row.messageEpoch : row.timestamp
+          );
           values.push(
             `($${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++},$${p++},` +
             `COALESCE(to_timestamp(NULLIF($${p++}::text, '')::double precision), NOW()))`
@@ -1935,8 +1959,8 @@ app.post('/api/scraped-chats/messages', async (req, res) => {
             epochText
           );
         }
-        // created_at follows the WhatsApp send time so a late reconcile lands on that day
-        // in the admin counts. A missing or non-second timestamp keeps NOW().
+        // created_at and repeat seen_at are the WhatsApp send time, including when
+        // reconcile saves the row later. A missing timestamp is the only NOW() case.
         // Never put seq_in_chat on the INSERT. A unique seq collision used to
         // ROLLBACK the whole batch, so the worker "posted" but nothing saved.
         const result = await client.query(

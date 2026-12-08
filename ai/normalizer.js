@@ -11,8 +11,8 @@ const EXTRACT_V2_MODEL = 'extract-v2';
 // Messages before 25 Nov 2026 00:00 PKT are never sent to OpenAI.
 const NORMALIZE_NOT_BEFORE = process.env.NORMALIZE_NOT_BEFORE || '2026-11-25T00:00:00+05:00';
 
-// Messages already placed in a completed OpenAI batch. They stay unnormalized if the
-// model omitted them, and they do not trigger another call until the process restarts.
+// Ids a chunk omitted on its second try. Cleared at the start of each 20-minute hit
+// so the next hit still includes them if they are pending. Not retried again inside the same hit.
 const alreadySentIds = new Set();
 
 /** Normalization is always scraped message → one LLM call → saved fields. */
@@ -751,15 +751,84 @@ async function callIntervalSlice(jobs) {
 }
 
 /**
- * Every 20 minutes, every pending message above the id and date cutoff goes out in one call.
- * One message is enough to call. An empty pass does not call.
- * Ids the model omits get one more call, then they stop.
+ * Every 20 minutes, every pending message after the id and date cutoff is drained
+ * in this same hit. Calls are chunks of NORMALIZE_AI_BATCH so each reply can name
+ * every id. An empty pending set does not call. A chunk the model omits is retried
+ * once in this hit; if it is still pending, the next hit includes it again.
  */
 async function processIntervalBatch(userId) {
   await ensureBatchWindow();
-  const gathered = await gatherWindowJobs(EXTRACT_V2_MODEL, userId, { inOpenWindow: false });
-  const outcomes = gathered.outcomes;
-  if (!gathered.aiJobs.length) {
+  alreadySentIds.clear();
+
+  const { NORMALIZE_AI_BATCH } = require('./extract/extractor');
+  const minutes = Math.round(normalizeIntervalMs() / 60000);
+  const modelName = process.env.OPENAI_MODEL || process.env.EXTRACT_MODEL || 'gpt-5-nano';
+  const outcomes = [];
+  let calledApi = false;
+  let held = false;
+  let totalJobs = 0;
+  let announced = false;
+
+  while (!held) {
+    const gathered = await gatherWindowJobs(EXTRACT_V2_MODEL, userId, { inOpenWindow: false });
+    outcomes.push(...gathered.outcomes);
+    if (!gathered.aiJobs.length) break;
+
+    if (!announced) {
+      console.info(
+        `[ai] ${minutes}-minute hit: draining every pending message above the cutoff ` +
+          `in OpenAI calls of up to ${NORMALIZE_AI_BATCH} (${modelName})`
+      );
+      announced = true;
+    }
+
+    const chunks = [];
+    for (let i = 0; i < gathered.aiJobs.length; i += NORMALIZE_AI_BATCH) {
+      chunks.push(gathered.aiJobs.slice(i, i + NORMALIZE_AI_BATCH));
+    }
+    totalJobs += gathered.aiJobs.length;
+    console.info(
+      `[ai] ${gathered.aiJobs.length} pending message(s) in this pass, ${chunks.length} call(s)`
+    );
+
+    let passCalled = false;
+    for (let index = 0; index < chunks.length; index += 1) {
+      const jobs = chunks[index];
+      console.info(`[ai] Pending chunk ${index + 1}/${chunks.length}: ${jobs.length} message(s)`);
+      const result = await callIntervalSlice(jobs);
+      outcomes.push(...result.outcomes);
+      if (result.called) {
+        calledApi = true;
+        passCalled = true;
+      }
+      let chunkHeld = result.held;
+
+      if (result.failed.length) {
+        console.info(`[ai] Retrying ${result.failed.length} failed message(s) once`);
+        const claimed = await claimJobs(result.failed, EXTRACT_V2_MODEL);
+        if (claimed.length) {
+          const part = await normalizeAiChunk(claimed, { keepOnFailure: true, finalAttempt: true });
+          outcomes.push(...part);
+          calledApi = true;
+          if (part.length > 0 && part.every((o) => o.retry)) chunkHeld = true;
+        }
+      }
+
+      if (chunkHeld) {
+        held = true;
+        console.warn(
+          `[ai] Chunk ${index + 1} failed twice; the rest of the pending set stays for the next interval`
+        );
+        break;
+      }
+    }
+    if (!held && !passCalled) {
+      console.warn('[ai] Pending messages were not claimed; stopping this hit');
+      break;
+    }
+  }
+
+  if (!totalJobs) {
     const skipped = outcomes.length;
     console.info(
       `[ai] 20-minute hit has no pending messages above the cutoff` +
@@ -767,28 +836,6 @@ async function processIntervalBatch(userId) {
         '; API not called'
     );
     return { ...tallyOutcomes(outcomes, 0), intervalBatch: true, calledApi: false };
-  }
-
-  const minutes = Math.round(normalizeIntervalMs() / 60000);
-  const modelName = process.env.OPENAI_MODEL || process.env.EXTRACT_MODEL || 'gpt-5-nano';
-  console.info(
-    `[ai] ${minutes}-minute hit: ${gathered.aiJobs.length} pending message(s) above the cutoff in one OpenAI call (${modelName})`
-  );
-
-  const result = await callIntervalSlice(gathered.aiJobs);
-  outcomes.push(...result.outcomes);
-  let calledApi = result.called;
-  let held = result.held;
-
-  if (result.failed.length) {
-    console.info(`[ai] Retrying ${result.failed.length} failed message(s) once`);
-    const claimed = await claimJobs(result.failed, EXTRACT_V2_MODEL);
-    if (claimed.length) {
-      const part = await normalizeAiChunk(claimed, { keepOnFailure: true, finalAttempt: true });
-      outcomes.push(...part);
-      calledApi = true;
-      if (part.length > 0 && part.every((o) => o.retry)) held = true;
-    }
   }
 
   if (calledApi && !held) await advanceBatchWindow();
@@ -799,9 +846,9 @@ async function processIntervalBatch(userId) {
     else byId.set(Number(outcome.id), outcome);
   }
   final.push(...byId.values());
-  const tally = tallyOutcomes(final, gathered.aiJobs.length);
+  const tally = tallyOutcomes(final, totalJobs);
   console.info(
-    `[ai] Interval batch complete: ${tally.successCount}/${gathered.aiJobs.length} normalized, ${tally.failCount} failed` +
+    `[ai] Interval batch complete: ${tally.successCount}/${totalJobs} normalized, ${tally.failCount} failed` +
       (held ? '; failed call kept for the next interval' : '')
   );
   return { ...tally, intervalBatch: true, calledApi: calledApi && !held };
@@ -809,7 +856,7 @@ async function processIntervalBatch(userId) {
 
 /**
  * Normalize a batch of pending WhatsApp messages.
- * The live worker uses intervalBatch: one OpenAI call per 20-minute window.
+ * The live worker uses intervalBatch: every 20 minutes, drain every pending message above the cutoff.
  * @returns {{ successCount: number, failCount: number, claimed: number }}
  */
 async function processUnnormalizedMessages({

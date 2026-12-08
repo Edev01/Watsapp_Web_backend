@@ -447,7 +447,7 @@ async function runLoop() {
   const minutes = Math.round(normalizeIntervalMs() / 60000);
   console.info(
     `[pipeline] Worker started (extract-v2=${useExtractV2()} model=${cfg.defaultModel}, mode=${cfg.pipelineMode}). ` +
-      `OpenAI is called once every ${minutes} minutes with every pending message above the cutoff, in one batch.`
+      `Every ${minutes} minutes, every pending message above the cutoff is normalized in that same hit.`
   );
   await ensureBatchWindow();
 
