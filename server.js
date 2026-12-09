@@ -14,7 +14,7 @@ const { filterAndSortProperties, PROPERTY_STATUSES, normalizePropertyStatus, isV
 const { userMessageFingerprint, userMessageBodyFingerprint } = require('./contentFingerprint');
 const { setExtraLocalities, correctLocalityTypos, canonicalizePlaceText, normalizePlaceKey, isKhayabanFamilyToken } = require('./pakistanLocalities');
 const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, interpretDhaSearch, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr } = require('./smartLocationSearch');
-const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea } = require('./ai/googlePhaseMap');
+const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea, googleLocationsForQuery, labelsFromConfirmed } = require('./ai/googlePhaseMap');
 const {
   interpretBtkSearch,
   precinctRegexes,
@@ -2785,28 +2785,70 @@ function btkAreaSql(parsed, searchable, params) {
   return { sql: ` AND (${parts.join(' OR ')})` + notPureDha, parsed };
 }
 
+/** Inventories whose place tags match the locations Google returned for this search. */
+function chipFitsSearch(name, parsed) {
+  const text = String(name || '').trim().toLowerCase();
+  if (!text || !parsed) return false;
+  if (parsed.regionMode === 'google' && Array.isArray(parsed.queryTokens) && parsed.queryTokens.length) {
+    return parsed.queryTokens.some((token) => text.includes(String(token).toLowerCase()));
+  }
+  if (parsed.regionMode === 'phase' && parsed.phaseNumber) {
+    const want = Number(parsed.phaseNumber);
+    const nums = new Set();
+    for (const match of text.matchAll(/\bphase\s*(\d{1,2})\b/g)) {
+      const n = Number(match[1]);
+      if (n >= 1 && n <= 12) nums.add(n);
+    }
+    if (nums.size && !nums.has(want)) return false;
+  }
+  return true;
+}
+
+function googlePlaceSql(parsed, params) {
+  const placeLine = listingPlaceLineSql('n');
+  const names = parsed.googlePhaseAreas || [];
+  const areaClause = likeOr(placeLine, names, params);
+  const want = Number(parsed.phaseNumber);
+  let sql = ` AND (${areaClause}`;
+  if (want) {
+    params.push(want);
+    const phaseIdx = params.length;
+    sql += ` OR n.phase = $${phaseIdx}` +
+      ` OR (n.phase_max IS NOT NULL AND n.phase <= $${phaseIdx} AND n.phase_max >= $${phaseIdx})`;
+  }
+  sql += ')';
+  if (want) {
+    params.push(buildOtherPhaseRegex(want));
+    const otherIdx = params.length;
+    params.push(buildPhaseRegex(want));
+    const reIdx = params.length;
+    sql += ` AND NOT (${placeLine} ~* $${otherIdx} AND NOT (${placeLine} ~* $${reIdx}))`;
+    sql += ` AND ${placeLine} !~* 'defen[cs]e\\s+view'`;
+    sql += ` AND ${placeLine} !~* '\\mclifton\\M'`;
+    sql += ` AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M'`;
+    sql += ` AND ${placeLine} !~* '\\mdck\\M'`;
+    sql += ` AND NOT ${sqlIsBahriaPlace('n')}`;
+  }
+  return { sql, parsed };
+}
+
 function phaseAreaSql(parsed, searchable, params) {
   const want = Number(parsed.phaseNumber);
   if (!want) return { sql: '', parsed };
-  params.push(want);
-  const phaseIdx = params.length;
   params.push(buildPhaseRegex(want));
   const reIdx = params.length;
-  const areaClause = likeOr(searchable, parsed.googlePhaseAreas || [], params);
+  const placeLine = listingPlaceLineSql('n');
+  const areaClause = likeOr(placeLine, parsed.googlePhaseAreas || [], params);
   params.push(buildOtherPhaseRegex(want));
   const otherIdx = params.length;
-  const placeLine = listingPlaceLineSql('n');
   return {
     sql:
-      ` AND (n.phase IS NULL OR n.phase = $${phaseIdx}` +
-      ` OR (n.phase_max IS NOT NULL AND n.phase <= $${phaseIdx} AND n.phase_max >= $${phaseIdx}))` +
-      ` AND (n.phase = $${phaseIdx}` +
-      ` OR (n.phase_max IS NOT NULL AND n.phase <= $${phaseIdx} AND n.phase_max >= $${phaseIdx})` +
-      ` OR ${searchable} ~* $${reIdx} OR ${areaClause})` +
-      ` AND NOT (${placeLine} ~* $${otherIdx} AND NOT (${placeLine} ~* $${reIdx})` +
-      ` AND NOT (n.phase_max IS NOT NULL AND n.phase <= $${phaseIdx} AND n.phase_max >= $${phaseIdx})) ` +
+      ` AND ${areaClause}` +
+      ` AND NOT (${placeLine} ~* $${otherIdx} AND NOT (${placeLine} ~* $${reIdx})) ` +
       ` AND ${placeLine} !~* 'defen[cs]e\\s+view'` +
-      ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND ${placeLine} !~* '\\m(dha|d\\\\.h\\\\.a)\\M')` +
+      ` AND ${placeLine} !~* '\\mclifton\\M'` +
+      ` AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M'` +
+      ` AND ${placeLine} !~* '\\mdck\\M'` +
       ` AND NOT ${sqlIsBahriaPlace('n')}`,
     parsed
   };
@@ -2892,129 +2934,32 @@ async function buildPropertySearchWhere(filters, userId) {
 
   const location = String(filters.location || '').trim();
   if (location) {
-    const btkIntent = interpretBtkSearch(location);
-    if (btkIntent) {
-      parsedLocation = parseSmartLocationQuery(location);
-      parsedLocation.phaseNumber = null;
-      parsedLocation.mustGroups = [];
-      parsedLocation.placeOnlyGroups = [];
-      parsedLocation.searchRegexes = [];
-      parsedLocation.regionMode = btkIntent.kind === 'btk-all' ? 'btk-all' : btkIntent.kind === 'btk-parent' ? 'btk-parent' : 'btk-exact';
-      parsedLocation.btkPrecincts = btkIntent.matchPrecincts || [];
-      parsedLocation.precinct = btkIntent.precinct || null;
-      parsedLocation.phaseAreaLabels = btkIntent.chips || btkChipLabels();
-      parsedLocation.googlePhaseAreas = parsedLocation.phaseAreaLabels;
-      regionClass = { mode: parsedLocation.regionMode, terms: parsedLocation.btkPrecincts, parentKey: 'btk' };
+    // Every location search asks Google for the places, then keeps inventory tagged with those places.
+    // A Google miss still matches the words the user typed, so any area stays searchable.
+    let found = { areas: [], labels: [] };
+    try {
+      found = await googleLocationsForQuery(location) || found;
+    } catch (err) {
+      console.error('[search] google locations failed', err && err.message);
     }
-    const intent = btkIntent ? { kind: 'btk' } : interpretDhaSearch(location);
-    if (btkIntent) {
-      // BTK precinct search is already parsed.
-    } else if (intent.kind === 'phase') {
-      // "dha phase 6" is that phase only. The word dha is not a second search.
-      parsedLocation = parseSmartLocationQuery(location);
-      parsedLocation.phaseNumber = intent.phaseNumber;
-      parsedLocation.mustGroups = [];
-      parsedLocation.placeOnlyGroups = [];
-      parsedLocation.searchRegexes = [];
-      parsedLocation.regionMode = 'phase';
-      const found = await discoverPhaseAreas(db, intent.phaseNumber);
-      parsedLocation.googlePhaseAreas = Array.isArray(found) ? found : (found.areas || []);
-      parsedLocation.phaseAreaLabels = Array.isArray(found) ? found : (found.labels || []);
-      regionClass = { mode: 'phase', terms: [], parentKey: `phase-${intent.phaseNumber}` };
-    } else if (intent.kind === 'dha-all') {
-      parsedLocation = parseSmartLocationQuery(location);
-      parsedLocation.phaseNumber = null;
-      parsedLocation.mustGroups = [];
-      parsedLocation.placeOnlyGroups = [];
-      parsedLocation.searchRegexes = [];
-      parsedLocation.regionMode = 'dha-all';
-      const found = await discoverDhaAreas(db);
-      parsedLocation.googlePhaseAreas = Array.isArray(found) ? found : (found.areas || []);
-      parsedLocation.phaseAreaLabels = Array.isArray(found) ? found : (found.labels || []);
-      regionClass = { mode: 'dha-all', terms: [], parentKey: 'dha' };
-    } else if (intent.kind === 'phrase') {
-      // "dha city" stays one place name. It is not all DHA plus the word city.
-      parsedLocation = parseSmartLocationQuery(intent.area);
-      parsedLocation.phaseNumber = null;
-      parsedLocation.mustGroups = [/dha city/i.test(intent.area) ? ['dha city', 'dck', 'dha city karachi'] : [intent.area]];
-      parsedLocation.placeOnlyGroups = [];
-      parsedLocation.searchRegexes = [];
-      parsedLocation.regionMode = 'exact';
-      regionClass = { mode: 'exact', terms: parsedLocation.mustGroups[0], parentKey: null };
-    } else {
-      // "dha bukhari" searches bukhari only, not every DHA listing as well.
-      // A misspelled Defence area (seher / sehar / sahar) is one place.
-      const queryForParse = intent.kind === 'area' ? intent.area : location;
-      const corrected = await correctDefenceArea(db, queryForParse);
-      if (corrected) {
-        parsedLocation = parseSmartLocationQuery(corrected.name);
-        parsedLocation.phaseNumber = null;
-        parsedLocation.mustGroups = [corrected.terms];
-        parsedLocation.placeOnlyGroups = [];
-        parsedLocation.searchRegexes = [];
-        parsedLocation.regionMode = 'spelling';
-        parsedLocation.rawQuery = corrected.name;
-        regionClass = { mode: 'spelling', terms: corrected.terms, parentKey: null };
-      } else {
-        parsedLocation = parseSmartLocationQuery(queryForParse);
-        regionClass = classifyLocationQuery(queryForParse);
-      }
-    }
-
-    // Parent region (Malir / Airport): expand to children on the listing card.
-    // A DHA phase search uses the stored phase. It does not OR every child
-    // name, because those names also sit in other phases.
-    if (intent.kind === 'phase' || intent.kind === 'dha-all' || intent.kind === 'phrase' || intent.kind === 'btk') {
-      // already decided above
-    } else if (regionClass.mode === 'parent' && regionClass.terms.length && isDhaPhaseParent(regionClass.parentKey)) {
-      const phaseFromKey = Number(String(regionClass.parentKey).replace(/\D/g, ''));
-      parsedLocation.phaseNumber = phaseFromKey || parsedLocation.phaseNumber;
-      parsedLocation.mustGroups = [];
-      parsedLocation.placeOnlyGroups = [];
-      parsedLocation.searchRegexes = [];
-      parsedLocation.regionMode = 'phase';
-      parsedLocation.expandedPhaseParent = regionClass.parentKey;
-      const found = await discoverPhaseAreas(db, parsedLocation.phaseNumber);
-      parsedLocation.googlePhaseAreas = Array.isArray(found) ? found : (found.areas || []);
-      parsedLocation.phaseAreaLabels = Array.isArray(found) ? found : (found.labels || []);
-      regionClass.mode = 'phase';
-    } else if (regionClass.mode === 'parent' && regionClass.terms.length) {
-      parsedLocation.mustGroups = [regionClass.terms];
-      parsedLocation.regionMode = 'parent';
-      parsedLocation.regionTerms = regionClass.terms;
-      parsedLocation.placeOnlyGroups = [];
-      parsedLocation.searchRegexes = [];
-    } else if (regionClass.mode === 'exact' && regionClass.terms.length) {
-      // Exact locality: constrain to that place (+ spellings) only
-      parsedLocation.mustGroups = [regionClass.terms];
-      parsedLocation.regionMode = 'exact';
-      parsedLocation.regionTerms = regionClass.terms;
-      // Keep phase/street if already parsed; clear bare khayaban OR noise
-      if (parsedLocation.phaseNumber == null) {
-        parsedLocation.placeOnlyGroups = [];
-        parsedLocation.searchRegexes = [];
-      }
-    }
-
-    // Match this listing, not every other offer in the same WhatsApp message.
-    // search_text is that same place string, maintained on write and trigram-indexed.
-    const searchable = `n.search_text`;
-
-    const built = parsedLocation.regionMode === 'phase'
-      ? phaseAreaSql(parsedLocation, searchable, params)
-      : parsedLocation.regionMode === 'dha-all'
-        ? dhaAllSql(parsedLocation, searchable, params)
-        : String(parsedLocation.regionMode || '').startsWith('btk')
-          ? btkAreaSql(parsedLocation, searchable, params)
-          : buildSmartLocationSql(parsedLocation, searchable, params);
-
-    if (built.sql) {
-      queryText += built.sql;
-    } else {
-      const variants = expandLocationQuery(location);
-      const patterns = variants.length ? variants : [location];
-      queryText += ` AND ${likeOr(searchable, patterns, params)}`;
-    }
+    const intent = interpretDhaSearch(location) || { kind: 'other', phaseNumber: null };
+    parsedLocation = parseSmartLocationQuery(location);
+    parsedLocation.phaseNumber = intent.kind === 'phase' ? intent.phaseNumber : null;
+    parsedLocation.mustGroups = [];
+    parsedLocation.placeOnlyGroups = [];
+    parsedLocation.searchRegexes = [];
+    parsedLocation.regionMode = intent.kind === 'phase' ? 'phase' : 'google';
+    parsedLocation.rawQuery = location;
+    const areas = Array.isArray(found.areas) ? found.areas.filter((name) => String(name || '').trim()) : [];
+    parsedLocation.googlePhaseAreas = areas.length ? areas : [location];
+    parsedLocation.phaseAreaLabels = Array.isArray(found.labels) ? found.labels : [];
+    parsedLocation.queryTokens = Array.isArray(found.tokens) ? found.tokens : [];
+    regionClass = {
+      mode: parsedLocation.regionMode,
+      terms: [],
+      parentKey: intent.kind === 'phase' ? `phase-${intent.phaseNumber}` : null
+    };
+    queryText += googlePlaceSql(parsedLocation, params).sql;
   }
 
   const listingKind = String(filters.listingKind || filters.listing_kind || '').trim().toUpperCase();
@@ -3434,6 +3379,17 @@ function narrowSearchRows(rows, parsedLocation, regionClass, filters) {
     });
   }
 
+  if (parsedLocation && parsedLocation.regionMode === 'google' && Array.isArray(parsedLocation.queryTokens) && parsedLocation.queryTokens.length) {
+    const tokens = parsedLocation.queryTokens;
+    next = next.filter((row) => {
+      const text = [row?.area, row?.vicinity, row?.city, row?.location_text, row?.street_text, ...(row?.place_tags || [])]
+        .map((part) => String(part || ''))
+        .join(' ')
+        .toLowerCase();
+      return tokens.some((token) => text.includes(String(token).toLowerCase()));
+    });
+  }
+
   if (parsedLocation && parsedLocation.streetNumber != null) {
     const wantStreet = parsedLocation.streetNumber;
     next = next.filter((r) => textHasStreet(streetMatchText(r), wantStreet));
@@ -3465,6 +3421,7 @@ const runPropertySearch = async (req) => {
 
   const wantChips = !afterId && parsedLocation && (
     parsedLocation.regionMode === 'phase'
+    || parsedLocation.regionMode === 'google'
     || parsedLocation.regionMode === 'dha-all'
     || String(parsedLocation.regionMode || '').startsWith('btk')
   );
@@ -3537,13 +3494,20 @@ const runPropertySearch = async (req) => {
     let page = [];
     let nextCursor = cursor;
     let hasMore = false;
+    let filteredCount = null;
+    const valueFiltered = ['priceMin', 'priceMax', 'areaMin', 'areaMax'].some((key) => {
+      const value = filters[key];
+      return value !== undefined && value !== null && String(value).trim() !== '';
+    });
     let scans = 0;
     const maxScan = Math.min(Math.max(need + 500, 2500), 20000);
 
     while (scans < maxScan) {
       const batch = await fetchChunk(cursor, chunkSize);
       if (!batch.length) {
-        page = filterAndSortProperties(scanned, sortOpts).slice(skip, skip + limit);
+        const done = filterAndSortProperties(scanned, sortOpts);
+        filteredCount = done.length;
+        page = done.slice(skip, skip + limit);
         hasMore = false;
         break;
       }
@@ -3576,6 +3540,7 @@ const runPropertySearch = async (req) => {
       cursor = lastRawId;
       nextCursor = lastRawId;
       if (!batchFull) {
+        filteredCount = deduped.length;
         page = deduped.slice(skip, skip + limit);
         hasMore = false;
         break;
@@ -3589,6 +3554,7 @@ const runPropertySearch = async (req) => {
 
     if (!page.length && scanned.length) {
       const deduped = filterAndSortProperties(scanned, sortOpts);
+      filteredCount = deduped.length;
       page = deduped.slice(skip, skip + limit);
       hasMore = deduped.length > skip + page.length || scans >= maxScan;
       if (page.length) nextCursor = Number(page[page.length - 1].id) || nextCursor;
@@ -3597,6 +3563,7 @@ const runPropertySearch = async (req) => {
     await client.query('COMMIT');
     let totalMatched = null;
     try { totalMatched = await countPromise; } catch (_) { totalMatched = null; }
+    if (valueFiltered && !hasMore && filteredCount != null) totalMatched = filteredCount;
 
     const properties = page;
     await hydrateSearchMessages(properties);
@@ -3611,11 +3578,35 @@ const runPropertySearch = async (req) => {
         : (parsedLocation.googlePhaseAreas || []))
       : [];
     const chipRows = wantChips ? await chipPromise : [];
-    const phaseAreas = filterPhaseAreasByInventory(
-      candidateAreas,
-      chipRows.length ? chipRows : properties,
-      parsedLocation && parsedLocation.regionMode
-    );
+    const googleLabels = parsedLocation && Array.isArray(parsedLocation.phaseAreaLabels)
+      ? parsedLocation.phaseAreaLabels.filter((name) => String(name || '').trim())
+      : [];
+    const inventoryNames = [];
+    if (parsedLocation) {
+      for (const row of (chipRows.length ? chipRows : properties)) {
+        const tags = Array.isArray(row.place_tags) ? row.place_tags : [];
+        for (const bit of [row.area, row.vicinity, row.location_text, ...tags]) {
+          const text = String(bit || '').trim();
+          if (text) inventoryNames.push(text);
+        }
+      }
+    }
+    const seenAreas = new Set();
+    const phaseAreas = [];
+    for (const name of [...googleLabels, ...labelsFromConfirmed(inventoryNames)]) {
+      const key = String(name || '').trim().toLowerCase();
+      if (!key || seenAreas.has(key) || !chipFitsSearch(name, parsedLocation)) continue;
+      seenAreas.add(key);
+      phaseAreas.push(String(name).trim());
+    }
+    phaseAreas.sort((a, b) => a.localeCompare(b, 'en'));
+    if (!phaseAreas.length) {
+      phaseAreas.push(...filterPhaseAreasByInventory(
+        candidateAreas,
+        chipRows.length ? chipRows : properties,
+        parsedLocation && parsedLocation.regionMode
+      ));
+    }
     return {
       filters,
       userId,
@@ -3627,7 +3618,7 @@ const runPropertySearch = async (req) => {
       hasMore,
       nextCursor: hasMore ? nextCursor : null,
       phaseAreas,
-      phaseNumber: phaseAreas.length || (parsedLocation && parsedLocation.regionMode === 'phase')
+      phaseNumber: (parsedLocation && parsedLocation.regionMode === 'phase')
         ? parsedLocation.phaseNumber
         : null,
       properties

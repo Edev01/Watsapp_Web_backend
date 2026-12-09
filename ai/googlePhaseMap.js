@@ -413,7 +413,8 @@ function isOnlyPhaseLabel(name, phaseNumber) {
 
 const BARE_STEM_BLOCK = new Set([
   'muslim', 'hilal', 'iqbal', 'tariq', 'hafiz', 'corner', 'creek', 'main', 'phase',
-  'street', 'commercial', 'avenue', 'lane', 'road', 'block', 'area'
+  'street', 'commercial', 'avenue', 'lane', 'road', 'block', 'area', 'market', 'industrial',
+  'bahria', 'gizri', 'saba', 'park', 'homes', 'views', 'florida', 'emaar', 'sector'
 ]);
 
 const EXTRA_PHASE_AREAS = {
@@ -430,6 +431,27 @@ function isPhaseAreaLabel(name) {
   if (/\b(off|before|touch|demand|yards?)\b/i.test(text)) return false;
   if (/\bphase\b/i.test(text) && !/\b(commercial|khayaban|street|avenue|lane|road|boulevard)\b/i.test(text)) return false;
   return true;
+}
+
+/**
+ * A place we can show as a phase chip and match in search.
+ * Streets, plot codes, and ad scraps are not areas.
+ */
+function isPhaseAreaChip(name) {
+  if (!isPhaseAreaLabel(name)) return false;
+  const key = areaKey(name);
+  if (/\b(payment|weeks?|plot|apartment|apartments|tower|towers|homes|properties|masjid|villa|villas|emaar|views|park)\b/.test(key)) return false;
+  if (/^[a-z]{1,3}-?\d+[a-z]?$/.test(key)) return false;
+  if (/^(street|st|lane|ln|sector|block|road|belt)\b/.test(key)) return false;
+  if (/\b(street|lane|sector|block)\s*-?\s*\d/.test(key)) return false;
+  if (/\b\d+(st|nd|rd|th)\s+(street|lane|road)\b/.test(key)) return false;
+  if (/\b(bahria|hafiz|gizri|al ?murtaza|commercial avenue)\b/.test(key)) return false;
+  if (/^(dha|defence|defense)\s+phase\s+\d+(\s+commercial)?$/.test(key)) return false;
+  if (/^commercial\s+(lanes?|areas?|streets?)$/.test(key)) return false;
+  if (/^(commercial|market|zone|cutting|khayaban|khyaban)$/.test(key)) return false;
+  if (/\b(street|lane|road)\b/.test(key) && !/\b(commercial|market)\b/.test(key)) return false;
+  if (/\b(commercial|khayaban|khyaban|market|zone|cutting)\b/.test(key)) return true;
+  return false;
 }
 
 function phaseChildren(phaseNumber) {
@@ -461,7 +483,7 @@ function phasePlaceCandidates(phaseNumber) {
 function areaStem(name) {
   const parts = areaKey(name)
     .split(' ')
-    .filter((w) => w && !['e', 'khayaban', 'khyaban', 'commercial', 'lane', 'street', 'avenue', 'road'].includes(w));
+    .filter((w) => w && !['e', 'khayaban', 'khyaban', 'commercial', 'lane', 'street', 'avenue', 'road', 'area'].includes(w));
   return parts[parts.length - 1] || areaKey(name);
 }
 
@@ -472,10 +494,13 @@ function titlePlace(name) {
 }
 
 function labelScore(name) {
-  let score = String(name || '').length;
+  let score = 0;
   if (/commercial/i.test(name)) score += 50;
+  if (/tauheed/i.test(name)) score += 2;
   if (/khayaban/i.test(name)) score += 30;
-  if (/\b(street|avenue|lane|road|boulevard)\b/i.test(name)) score += 20;
+  if (/\bmarket\b/i.test(name)) score += 20;
+  const len = String(name || '').length;
+  score += len <= 28 ? Math.max(0, 24 - len) : -len;
   return score;
 }
 
@@ -483,8 +508,13 @@ function labelScore(name) {
 function labelsFromConfirmed(names) {
   const groups = new Map();
   for (const name of names || []) {
-    if (!isPhaseAreaLabel(name)) continue;
-    const stem = areaStem(name);
+    if (!isPhaseAreaChip(name)) continue;
+    const rawStem = areaStem(name);
+    const stem = rawStem === 'toheed' || rawStem === 'touheed' || rawStem === 'tuheed'
+      ? 'tauheed'
+      : rawStem === 'bader'
+        ? 'badar'
+        : rawStem;
     if (!groups.has(stem)) groups.set(stem, []);
     groups.get(stem).push(name);
   }
@@ -503,14 +533,17 @@ function searchTermsFromConfirmed(names) {
   const push = (name) => {
     const text = String(name || '').trim();
     const key = areaKey(text);
-    if (!key || seen.has(key) || !isPhaseAreaLabel(text)) return;
+    if (!key || seen.has(key) || !isPhaseAreaChip(text)) return;
     seen.add(key);
     out.push(text);
   };
+  const skipStem = new Set(['e', 'khayaban', 'khyaban', 'commercial', 'lane', 'lanes', 'street', 'avenue', 'road', 'area']);
   for (const name of names || []) {
     push(name);
-    const stem = areaStem(name);
-    if (stem.length >= 5 && !BARE_STEM_BLOCK.has(stem)) push(stem);
+    for (const stem of areaKey(name).split(' ')) {
+      if (skipStem.has(stem) || stem.length < 4 || BARE_STEM_BLOCK.has(stem)) continue;
+      push(stem);
+    }
   }
   return out;
 }
@@ -565,6 +598,280 @@ async function googleGet(url) {
   return data;
 }
 
+/** Chips and match terms for one phase: real areas only, plus the known map names. */
+function phaseAreaResult(phaseNumber, names) {
+  const seen = new Set();
+  const clean = [];
+  const mapNames = [...phasePlaceCandidates(phaseNumber), ...(EXTRA_PHASE_AREAS[phaseNumber] || [])];
+  const childKeys = new Set(mapNames.map((name) => areaKey(name)));
+  const childStems = new Set();
+  for (const name of mapNames) {
+    for (const stem of areaKey(name).split(' ')) {
+      if (stem.length >= 4 && !BARE_STEM_BLOCK.has(stem)) childStems.add(stem);
+    }
+  }
+  const push = (name) => {
+    const text = String(name || '').trim();
+    const key = areaKey(text);
+    if (!key || seen.has(key) || isOnlyPhaseLabel(text, phaseNumber)) return;
+    const stem = areaStem(text);
+    const folded = stem === 'toheed' || stem === 'touheed' || stem === 'tuheed' ? 'tauheed' : stem === 'bader' ? 'badar' : stem;
+    const onMap = childKeys.has(key);
+    const knownStem = childStems.has(stem) || childStems.has(folded);
+    if (onMap) {
+      if (!isPhaseAreaChip(text)) return;
+    } else if (!isPhaseAreaChip(text) || !knownStem) {
+      return;
+    }
+    seen.add(key);
+    clean.push(text);
+  };
+  for (const name of names || []) push(name);
+  for (const name of mapNames) push(name);
+  return {
+    names: clean,
+    areas: searchTermsFromConfirmed(clean),
+    labels: labelsFromConfirmed(clean)
+  };
+}
+
+function foldAreaKey(name) {
+  return areaKey(name).replace(/\b(toheed|touheed|tuheed)\b/g, 'tauheed').replace(/\b(bader|badr)\b/g, 'badar').replace(/\bkhada\b/g, 'khadda').replace(/\b(sehar|sahar)\b/g, 'seher').replace(/\b(bokhari)\b/g, 'bukhari').replace(/\b(itihad|ittehaad)\b/g, 'ittehad');
+}
+
+const GENERIC_QUERY_WORDS = new Set([
+  'karachi', 'pakistan', 'dha', 'defence', 'defense', 'defance', 'city', 'town',
+  'area', 'block', 'sector', 'commercial', 'market', 'phase', 'street', 'road',
+  'lane', 'khayaban', 'khyaban', 'extension', 'main', 'near', 'south', 'north',
+  'east', 'west', 'avenue'
+]);
+
+const TOKEN_PAIRS = [
+  ['tauheed', 'toheed'], ['tauheed', 'touheed'], ['tauheed', 'tuheed'],
+  ['badar', 'badr'], ['badar', 'bader'],
+  ['khadda', 'khada'],
+  ['seher', 'sehar'], ['seher', 'sahar'],
+  ['bukhari', 'bokhari'],
+  ['ittehad', 'itihad'], ['ittehad', 'ittehaad']
+];
+
+/** Words that identify one place. "Commercial" and "DHA" are not one of them. */
+function specificAreaTokens(query) {
+  const key = foldAreaKey(query);
+  if (/\bdha city\b/.test(key) || key === 'dck') return ['dha city', 'dck'];
+  const words = key.split(' ').filter((word) => word.length >= 4 && !GENERIC_QUERY_WORDS.has(word));
+  const tokens = new Set(words);
+  for (const word of words) {
+    for (const [left, right] of TOKEN_PAIRS) {
+      if (word === left) tokens.add(right);
+      if (word === right) tokens.add(left);
+    }
+  }
+  if (!tokens.size) {
+    const phrase = key.replace(/\b(karachi|pakistan)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (phrase) tokens.add(phrase);
+  }
+  return [...tokens];
+}
+
+function labelHasAreaToken(label, tokens) {
+  const key = foldAreaKey(label);
+  return (tokens || []).some((token) => token && key.includes(token));
+}
+
+/**
+ * A named-place search matches that place and its spellings.
+ * Neighboring commercials returned by the map stay out of the inventory query.
+ */
+function specificAreaTerms(query, labels) {
+  const tokens = specificAreaTokens(query);
+  const kept = (labels || []).filter((label) => labelHasAreaToken(label, tokens));
+  const seen = new Set();
+  const areas = [];
+  const push = (term) => {
+    const text = String(term || '').trim();
+    const key = areaKey(text);
+    if (!key || key.length < 4 || seen.has(key)) return;
+    if (!labelHasAreaToken(text, tokens)) return;
+    seen.add(key);
+    areas.push(text);
+  };
+  for (const token of tokens) push(token);
+  for (const label of kept) {
+    for (const term of spellingVariants(label)) push(term);
+    push(String(label).replace(/\s+area$/i, ''));
+  }
+  const shown = kept.length ? kept : [titlePlace(String(query || '').replace(/\bkarachi\b/ig, ' ').replace(/\s+/g, ' ').trim())].filter(Boolean);
+  return { areas, labels: shown, tokens };
+}
+
+function spellingVariants(name) {
+  const text = String(name || '').trim();
+  const variants = [text];
+  const key = areaKey(text);
+  if (/\btauheed\b/.test(key)) {
+    variants.push(text.replace(/tauheed/ig, 'Toheed'));
+    variants.push(text.replace(/tauheed/ig, 'Touheed'));
+  }
+  if (/\b(toheed|touheed|tuheed)\b/.test(key)) {
+    variants.push(text.replace(/to+u?heed/ig, 'Tauheed'));
+  }
+  if (/\bbader\b/.test(key)) variants.push(text.replace(/bader/ig, 'Badar'));
+  return variants;
+}
+
+/** Area names written in a Google place result for this phase. Shops and other phases are skipped. */
+function tagsFromGooglePlaces(results, phaseNumber) {
+  const want = Number(phaseNumber);
+  const groups = new Map();
+  const take = (raw) => {
+    let text = String(raw || '').replace(/\s+/g, ' ').trim();
+    text = text.replace(/^[A-Za-z]\s+(?=[A-Za-z])/, '').trim();
+    text = text.replace(/^(?:d\.?\s*h\.?\s*a\.?|dha|defence|defense)\s+/i, '').trim();
+    text = text.replace(/^phase\s+\d+\s+/i, '').trim();
+    const lead = /^(housing|defence|defense|authority|area|commercial|phase|street|lane|road|the|and|of)\s+/i;
+    while (lead.test(text)) text = text.replace(lead, '').trim();
+    if (!text || isOnlyPhaseLabel(text, want)) return;
+    const key = foldAreaKey(text);
+    if (!key || key.length < 4) return;
+    if (/^(defence|defense|dha)(\s+v|\s+\d+)?$/.test(key)) return;
+    if (/\b(kfc|restaurant|cafe|salon|bakery|shop|supermarket|greeno|mini|super|cloth|bahria)\b/.test(key)) return;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(text);
+  };
+
+  const areaRe = /\b([A-Za-z]+(?:\s+[A-Za-z]+){0,3}\sCommercial(?:\s+Area)?)\b/gi;
+  const marketRe = /\b([A-Za-z]+(?:\s+[A-Za-z]+){0,2}\sMarket)\b/gi;
+  const khayabanRe = /\bKhayaban(?:-e-|\s+e\s+)[A-Za-z]+\b/gi;
+  const sectorRe = /\bSector\s*[0-9]{1,2}\s*[A-Za-z]?\b/gi;
+  for (const result of results || []) {
+    const address = `${result?.formatted_address || ''} ${result?.vicinity || ''}`;
+    const blob = `${result?.name || ''} ${address}`;
+    const nums = new Set();
+    addPhaseNumbers(blob, nums);
+    if (want) {
+      const roman = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'][want] || '';
+      const romanHit = roman && new RegExp(`\\bdefence\\s+${roman}\\b`, 'i').test(blob);
+      const mentionsWant = nums.has(want) || romanHit;
+      const otherOnly = nums.size > 0 && !nums.has(want);
+      if (!mentionsWant || otherOnly) continue;
+    }
+    for (const match of address.matchAll(areaRe)) take(match[1]);
+    for (const match of address.matchAll(marketRe)) take(match[1]);
+    for (const match of address.matchAll(khayabanRe)) take(match[0]);
+    for (const match of address.matchAll(sectorRe)) take(match[0]);
+    const name = String(result?.name || '').trim();
+    if (/^[A-Za-z]+(?:\s+[A-Za-z]+){0,3}\sCommercial(?:\s+Area)?$/i.test(name)) take(name);
+    if (/^[A-Za-z]+\sMarket$/i.test(name)) take(name);
+  }
+
+  const labels = [];
+  for (const list of groups.values()) {
+    const best = list.slice().sort((a, b) => {
+      const as = /commercial area/i.test(a) ? 2 : /market|khayaban/i.test(a) ? 1 : 0;
+      const bs = /commercial area/i.test(b) ? 2 : /market|khayaban/i.test(b) ? 1 : 0;
+      return bs - as || a.length - b.length;
+    })[0];
+    labels.push(titlePlace(best));
+  }
+  return labels.sort((a, b) => a.localeCompare(b, 'en'));
+}
+
+function phaseFromQuery(query) {
+  const nums = new Set();
+  addPhaseNumbers(query, nums);
+  return nums.size === 1 ? [...nums][0] : null;
+}
+
+const liveLocationCache = new Map();
+
+/**
+ * Live Google places for any search. Nothing is written to the database.
+ * labels are the locations to show. areas are the tags used to pick inventory.
+ */
+async function googleLocationsForQuery(query) {
+  const text = String(query || '').trim();
+  if (!text) return { areas: [], labels: [] };
+  const key = `q-${areaKey(text)}`;
+  const cached = liveLocationCache.get(key);
+  if (cached && Date.now() - cached.at < 2 * 60 * 1000) return cached.value;
+  if (discoverInflight.has(key)) return discoverInflight.get(key);
+  const job = googleLocationsForQueryOnce(text)
+    .then((value) => {
+      liveLocationCache.set(key, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => discoverInflight.delete(key));
+  discoverInflight.set(key, job);
+  return job;
+}
+
+async function googleLocationsForPhase(phaseNumber) {
+  const n = Number(phaseNumber);
+  if (!n) return { areas: [], labels: [] };
+  return googleLocationsForQuery(`DHA Phase ${n}`);
+}
+
+async function googleLocationsForQueryOnce(query) {
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY || '';
+  if (!apiKey) return { areas: [], labels: [] };
+  const q = /karachi/i.test(query) ? query : `${query} Karachi`;
+  const textUrl = (text, extra) => 'https://maps.googleapis.com/maps/api/place/textsearch/json?' + new URLSearchParams({
+    query: text,
+    region: 'pk',
+    key: apiKey,
+    ...(extra || {})
+  });
+  let results = [];
+  try {
+    const centerData = await googleGet(textUrl(q));
+    results = results.concat(centerData.results || []);
+    const center = centerData.results?.[0]?.geometry?.location;
+    if (center) {
+      const bias = { location: `${center.lat},${center.lng}`, radius: '4500' };
+      const extras = ['commercial area', 'khayaban', 'market', 'sector', 'block', 'street'];
+      const pages = await Promise.all(extras.map((word) => googleGet(textUrl(`${word} ${q}`, bias)).catch(() => ({ results: [] }))));
+      for (const page of pages) results = results.concat(page.results || []);
+    }
+  } catch (_) {
+    return { areas: [], labels: [] };
+  }
+  const phase = phaseFromQuery(query);
+  let pool = results;
+  if (!phase) {
+    const tokens = areaKey(query).split(' ').filter((word) => word.length >= 4 && !['karachi', 'pakistan', 'dha', 'defence', 'defense'].includes(word));
+    if (tokens.length) {
+      pool = results.filter((result) => {
+        const blob = areaKey(`${result?.name || ''} ${result?.formatted_address || ''} ${result?.vicinity || ''}`);
+        return tokens.some((token) => blob.includes(token));
+      });
+    }
+  }
+  const labels = tagsFromGooglePlaces(pool, phase || 0);
+  if (!phase) {
+    return specificAreaTerms(query, labels);
+  }
+  const seen = new Set();
+  const areas = [];
+  const push = (term) => {
+    const text = String(term || '').trim();
+    const key = areaKey(text);
+    if (!key || key.length < 4 || seen.has(key)) return;
+    seen.add(key);
+    areas.push(text);
+  };
+  for (const label of labels) {
+    for (const term of spellingVariants(label)) push(term);
+    push(String(label).replace(/\s+area$/i, ''));
+    for (const stem of areaKey(label).split(' ')) {
+      if (stem.length >= 5 && !BARE_STEM_BLOCK.has(stem)) push(stem);
+    }
+  }
+  push(`phase ${phase}`);
+  push(`dha phase ${phase}`);
+  return { areas, labels, tokens: [] };
+}
+
 /** Ask Google which place names sit in this DHA phase. Cached for a day. */
 async function discoverPhaseAreas(db, phaseNumber) {
   const n = Number(phaseNumber);
@@ -590,16 +897,8 @@ async function discoverPhaseAreasOnce(db, phaseNumber) {
   const cachedNames = Array.isArray(row?.area_names) ? row.area_names : [];
   const cacheOk = fresh && cachedNames.length >= 8 && cachedNames.every((name) => isPhaseAreaLabel(name));
   if (cacheOk) {
-    const extra = EXTRA_PHASE_AREAS[phaseNumber] || [];
-    const merged = [...cachedNames];
-    const seenCache = new Set(cachedNames.map((name) => areaKey(name)));
-    for (const name of extra) {
-      const key = areaKey(name);
-      if (!key || seenCache.has(key)) continue;
-      seenCache.add(key);
-      merged.push(name);
-    }
-    return { areas: searchTermsFromConfirmed(merged), labels: labelsFromConfirmed(merged) };
+    const found = phaseAreaResult(phaseNumber, cachedNames);
+    return { areas: found.areas, labels: found.labels };
   }
 
   const known = (await areasForPhase(db, phaseNumber)).filter((name) => isPhaseAreaLabel(name));
@@ -650,17 +949,18 @@ async function discoverPhaseAreasOnce(db, phaseNumber) {
     seen.add(akey);
     confirmedNames.push(text);
   }
-  const names = searchTermsFromConfirmed(confirmedNames);
-
-  await db.query(
-    `INSERT INTO google_phase_area_sets (phase_number, area_names, updated_at)
-     VALUES ($1, $2, NOW())
-     ON CONFLICT (phase_number) DO UPDATE SET
-       area_names = EXCLUDED.area_names,
-       updated_at = NOW()`,
-    [phaseNumber, names]
-  );
-  return { areas: names, labels: labelsFromConfirmed(confirmedNames) };
+  const found = phaseAreaResult(phaseNumber, confirmedNames);
+  if (found.names.length) {
+    await db.query(
+      `INSERT INTO google_phase_area_sets (phase_number, area_names, updated_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (phase_number) DO UPDATE SET
+         area_names = EXCLUDED.area_names,
+         updated_at = NOW()`,
+      [phaseNumber, found.names]
+    );
+  }
+  return { areas: found.areas, labels: found.labels };
 }
 
 function isNonDhaAreaName(name) {
@@ -923,10 +1223,17 @@ module.exports = {
   placeCandidates,
   isSearchablePhaseArea,
   isPhaseAreaLabel,
+  isPhaseAreaChip,
   phasePlaceCandidates,
+  searchTermsFromConfirmed,
   labelsFromConfirmed,
   looksLikePhaseArea,
   collectPhaseAreaNames,
+  tagsFromGooglePlaces,
+  specificAreaTokens,
+  specificAreaTerms,
+  googleLocationsForPhase,
+  googleLocationsForQuery,
   areasForPhase,
   discoverPhaseAreas,
   discoverDhaAreas,

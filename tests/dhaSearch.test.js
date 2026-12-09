@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { interpretDhaSearch, phaseSearchKeeps, parseScrapedMessageId } = require('../smartLocationSearch');
-const { collectPhaseAreaNames, isPhaseAreaLabel, phasePlaceCandidates, labelsFromConfirmed, areaSpellingTerms, choosePlacesArea } = require('../ai/googlePhaseMap');
+const { collectPhaseAreaNames, isPhaseAreaLabel, isPhaseAreaChip, phasePlaceCandidates, labelsFromConfirmed, searchTermsFromConfirmed, tagsFromGooglePlaces, specificAreaTerms, areaSpellingTerms, choosePlacesArea } = require('../ai/googlePhaseMap');
 
 test('bare dha is every DHA listing, not a phase', () => {
   assert.equal(interpretDhaSearch('dha').kind, 'dha-all');
@@ -162,6 +162,115 @@ test('Google phase areas keep commercials in that phase', () => {
   assert.equal(names.includes('Pizza Hut'), false);
   assert.equal(names.includes('Nishat Commercial'), false);
   assert.equal(names.includes('DHA Phase 6'), false);
+});
+
+test('phase chips keep Google areas and drop ad scraps', () => {
+  assert.equal(isPhaseAreaChip('Tauheed Commercial Area'), true);
+  assert.equal(isPhaseAreaChip('Badar Commercial'), true);
+  assert.equal(isPhaseAreaChip('Khayaban-e-Shamsheer'), true);
+  assert.equal(isPhaseAreaChip('Khadda Market'), true);
+  assert.equal(isPhaseAreaChip('4 WEEKS PAYMENT TIME'), false);
+  assert.equal(isPhaseAreaChip('Lane 4'), false);
+  assert.equal(isPhaseAreaChip('B Street'), false);
+  assert.equal(isPhaseAreaChip('Sector 9 C'), false);
+  assert.equal(isPhaseAreaChip('Florida Homes'), false);
+  const terms = searchTermsFromConfirmed(['Khadda Market', 'Saba Commercial', 'Badar Commercial']);
+  assert.equal(terms.some((name) => name.toLowerCase() === 'market'), false);
+  assert.equal(terms.some((name) => name.toLowerCase() === 'saba'), false);
+  assert.ok(terms.some((name) => /badar/i.test(name)));
+  const labels = labelsFromConfirmed(['4 WEEKS PAYMENT TIME', 'Lane 4', 'Tauheed Commercial Area', 'tauheed']);
+  assert.ok(labels.some((name) => /tauheed commercial/i.test(name)));
+  assert.equal(labels.some((name) => /payment|lane 4/i.test(name)), false);
+});
+
+test('google phase locations are the place tags, not shops or other phases', () => {
+  const labels = tagsFromGooglePlaces([
+    {
+      name: 'Saba Commercial Area',
+      formatted_address: 'Beach Ave E, DHA Phase 5 Saba Commercial Area Defence V Defence Housing Authority, Karachi',
+      types: ['establishment']
+    },
+    {
+      name: 'Kfc Badar Commercial Area',
+      formatted_address: '26th Street, Badar Commercial Area Defence V Defence Housing Authority, Karachi',
+      types: ['restaurant']
+    },
+    {
+      name: 'Shahbaz Commercial',
+      formatted_address: 'D.H.A Phase 6 Shahbaz Commercial Area Phase 6 Defence Housing Authority, Karachi',
+      types: ['establishment']
+    },
+    {
+      name: 'Khadda Market',
+      formatted_address: 'Stadium Lane 3, DHA Phase 5 Stadium Commercial Area Defence V, Karachi',
+      types: ['establishment']
+    },
+    {
+      name: 'Hot N Spicy Khadda Market',
+      formatted_address: 'Housing Badar Commercial Area, DHA Phase 5 Defence V, Karachi',
+      types: ['restaurant']
+    },
+    {
+      name: 'Tauheed Commercial Area',
+      formatted_address: 'DHA Phase 5 Tauheed Commercial Area Defence V, Karachi',
+      types: ['sublocality']
+    },
+    {
+      name: 'Touheed commercial area',
+      formatted_address: '28th Commercial St, DHA Phase 5 Tauheed Commercial Area Defence V, Karachi',
+      types: ['bakery']
+    },
+    {
+      name: 'Commercial Area',
+      formatted_address: 'Sector 5 Gulshan e Habib, Karachi',
+      types: ['shopping_mall']
+    }
+  ], 5);
+  assert.ok(labels.includes('Saba Commercial Area'));
+  assert.ok(labels.includes('Badar Commercial Area'));
+  assert.ok(labels.includes('Stadium Commercial Area'));
+  assert.ok(labels.includes('Khadda Market'));
+  assert.ok(labels.some((name) => /tauheed commercial area/i.test(name)));
+  assert.equal(labels.some((name) => /shahbaz|kfc|gulshan|hot n spicy|housing badar/i.test(name)), false);
+  const phase6 = tagsFromGooglePlaces([
+    {
+      name: 'Rahat Commercial',
+      formatted_address: 'Khayaban e Rahat, DHA Phase 6, Karachi',
+      types: ['neighborhood']
+    }
+  ], 6);
+  assert.ok(phase6.some((name) => /rahat commercial/i.test(name)));
+  assert.ok(phase6.some((name) => /khayaban e rahat/i.test(name)));
+});
+
+test('phase 5 search drops other societies and unnamed scraps', () => {
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Clifton', vicinity: 'DHA' }, 5, ['Badar Commercial']), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA City Karachi' }, 5, ['Badar Commercial']), false);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Bahria Town', vicinity: '' }, 5, ['market', 'bahria']), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Florida Homes', vicinity: '' }, 5, ['Badar Commercial']), true);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Rahat Commercial', vicinity: '' }, 6, ['Bukhari Commercial Area']), true);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA', vicinity: 'Phase 5' }, 5, []), true);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Badar Commercial', vicinity: '' }, 5, ['Badar Commercial']), true);
+});
+
+test('a named place does not keep the neighboring commercial', () => {
+  const tauheed = specificAreaTerms('Tauheed Commercial', [
+    'Badar Commercial',
+    'Tauheed Commercial Area',
+    'Bukhari Commercial',
+    'Toheed Commercial'
+  ]);
+  assert.ok(tauheed.areas.some((name) => /tauheed|toheed/i.test(name)));
+  assert.equal(tauheed.areas.some((name) => /badar|bukhari/i.test(name)), false);
+  assert.equal(tauheed.labels.some((name) => /badar|bukhari/i.test(name)), false);
+
+  const bahria = specificAreaTerms('Bahria Town Karachi', ['Bukhari Commercial', 'Tauheed Commercial']);
+  assert.ok(bahria.tokens.includes('bahria'));
+  assert.equal(bahria.areas.some((name) => /bukhari|tauheed/i.test(name)), false);
+
+  const city = specificAreaTerms('DHA City Karachi', ['Tauheed Commercial Area', 'Sector 9']);
+  assert.ok(city.tokens.includes('dha city'));
+  assert.equal(city.areas.some((name) => /tauheed|sector 9/i.test(name)), false);
 });
 
 test('scraped message id search accepts id, hash, and bare digits', () => {

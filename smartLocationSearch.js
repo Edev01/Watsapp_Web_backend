@@ -594,10 +594,23 @@ function listingCoversPhase(row, want) {
   return false;
 }
 
+function areaListHit(loc, areas) {
+  const hay = String(loc || '').toLowerCase();
+  return (areas || []).some((name) => {
+    const n = String(name || '').toLowerCase().trim();
+    return n.length >= 4 && hay.includes(n);
+  });
+}
+
 function phaseSearchKeeps(row, want, areas) {
   const wanted = Number(want);
   if (!wanted) return true;
-  if (isDefenceViewPlace(row) || isCliftonOnlyPlace(row)) return false;
+  const loc = locationPhaseText(row);
+  if (isDefenceViewPlace(row)) return false;
+  if (/\bclifton\b/i.test(loc)) return false;
+  if (/\bbahria\b/i.test(loc)) return false;
+  if (/\b(dha\s+city|\bdck\b)/i.test(loc)) return false;
+
   if (listingCoversPhase(row, wanted)) {
     const phase = Number(row.phase);
     const max = row.phase_max == null || row.phase_max === '' ? phase : Number(row.phase_max);
@@ -606,12 +619,8 @@ function phaseSearchKeeps(row, want, areas) {
     return true;
   }
   if (locationNamesOtherPhase(row, wanted)) return false;
-  const loc = locationPhaseText(row).toLowerCase();
   if (textHasPhase(loc, wanted)) return true;
-  return (areas || []).some((name) => {
-    const n = String(name || '').toLowerCase().trim();
-    return n.length >= 4 && loc.includes(n);
-  });
+  return areaListHit(loc, areas);
 }
 
 /** JS-side guard: does text contain phase N with proper boundaries? */
