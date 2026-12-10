@@ -293,6 +293,7 @@ function validate(out) {
     size_unit: out.size_unit || null,
     price: out.price || null,
     price_value: out.price_value,
+    phase: phaseOrNull(out.phase),
     contact_number: out.contact_number || null,
     entities: out.entities && typeof out.entities === 'object' ? out.entities : null,
     confidence_score: out.confidence_score
@@ -546,6 +547,7 @@ function buildRows(extraction, ctx) {
       size_unit: extraction.size_unit,
       price: extraction.price,
       price_value: extraction.price_value,
+      phase: extraction.phase,
       contact_number: extraction.contact_number,
       summary: extraction.summary,
       listing_excerpt: null
@@ -561,12 +563,19 @@ function buildRows(extraction, ctx) {
     const streetText = textOrNull(l.street_text);
     const excerpt = textOrNull(l.listing_excerpt);
     const range = phaseRangeFromText(`${excerpt || ''} ${textOrNull(l.vicinity) || ''} ${textOrNull(l.summary) || ''}`);
-    let phase = phaseOrNull(l.phase) || (range && range.phase) || null;
+    let phase = phaseOrNull(l.phase) || (listings.length === 1 ? phaseOrNull(extraction.phase) : null) || (range && range.phase) || null;
     let phaseMax = phaseOrNull(l.phase_max) || (range && range.phaseMax) || null;
     if (phaseMax && phase && phaseMax < phase) [phase, phaseMax] = [phaseMax, phase];
     if (phaseMax && phase && phaseMax === phase) phaseMax = null;
     const known = knownPlacePhase(`${excerpt || ''} ${textOrNull(l.area) || ''} ${textOrNull(l.vicinity) || ''} ${textOrNull(l.location_text) || ''}`);
     if (phase == null && known) phase = known;
+    const murtazaPhase = require('../../phaseTerritory').murtazaPlacePhase({
+      area, vicinity, location_text: locationText, street_text: streetText, listing_excerpt: excerpt
+    });
+    if (murtazaPhase) {
+      phase = murtazaPhase;
+      phaseMax = null;
+    }
     const sizeValue = numOrNull(l.size_value);
     const code = unitCode(l.size_unit);
     const sizeUnit = code && UNIT_LABEL[code] ? UNIT_LABEL[code] : textOrNull(l.size_unit);

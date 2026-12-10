@@ -139,6 +139,25 @@ test('one listing keeps the phase the model wrote', async () => {
   assert.equal(rows[0].phase, 8);
 });
 
+test('a listing with no phase asks Google with the vicinity', async () => {
+  const seen = [];
+  const rows = [{
+    is_property: true,
+    phase: null,
+    area: 'DHA Karachi',
+    vicinity: 'Rahat Commercial',
+    listing_excerpt: 'plot for sale',
+    place_tags: []
+  }];
+  await fillMissingPhases(null, rows, async (place) => {
+    seen.push(place);
+    return /rahat commercial/i.test(place) ? 6 : null;
+  });
+  assert.equal(seen[0], 'Rahat Commercial');
+  assert.equal(rows[0].phase, 6);
+  assert.ok(rows[0].place_tags.some((tag) => /phase 6/i.test(tag)));
+});
+
 test('a single listing with no phase gets Google Phase N', async () => {
   const rows = [{
     is_property: true,

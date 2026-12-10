@@ -207,7 +207,10 @@ test('gemini schema matches the normalizer prompt', () => {
   assert.ok(!l.purpose.enum.includes(null));
   assert.equal(g.properties.listings.maxItems, '15');
   assert.ok(g.properties.category.enum.includes('SALES'));
-  assert.equal(g.properties.phase, undefined);
+  assert.equal(g.properties.phase.type, 'INTEGER');
+  assert.equal(g.properties.phase.nullable, true);
+  assert.equal(l.phase.type, 'INTEGER');
+  assert.equal(l.phase.nullable, true);
 });
 
 test('extractMessage sends the normalizer prompt', async () => {

@@ -14,6 +14,7 @@ Return ONLY valid JSON matching this structure:
   "city": null,
   "area": null,
   "vicinity": null,
+  "phase": null,
   "size": null,
   "size_value": null,
   "size_unit": null,
@@ -42,6 +43,7 @@ RULES:
    property_sub_type: Single Storey, Double Storey, Triple Storey, Studio, 1 Bed, 2 Bed, 3 Bed, Penthouse, Lower Portion, Upper Portion, Residential Plot, Commercial Plot, Agricultural Land, Industrial Land, Office, Shop, Warehouse, Factory, Building.
 
 4. Location: area=major society/neighborhood; vicinity=phase, block, sector, street or sub-location. Normalize city and spelling variations (Krachi=Karachi, Cliftn=Clifton).
+   phase: integer 1-12, or null. Set it only when the message writes a phase (Phase 6, Ph-6, Phase VI, Defence V). A range such as "phase 5 to 7" uses the first number. Do not guess a phase from an area name such as Rahat or Badar.
 
 5. Size: preserve original text in size; convert numeric quantity into size_value and unit into size_unit (Marla, Kanal, Sq. Ft., Sq. Yd., Sq. M.).
 
@@ -58,6 +60,7 @@ Each listing must contain:
   "city": null,
   "area": null,
   "vicinity": null,
+  "phase": null,
   "size": null,
   "size_value": null,
   "size_unit": null,
@@ -69,7 +72,7 @@ Each listing must contain:
 }
 Each listing must contain only its own information. listing_excerpt must be an exact text slice from the original message.
 
-9. Top-level property fields and contact_number must mirror the FIRST listing. For one offer, listings must contain one item. For no offers, use [].
+9. Top-level property fields, phase, and contact_number must mirror the FIRST listing. For one offer, listings must contain one item. For no offers, use [].
 
 10. Extract phone numbers, names, dates, products and action items into their respective fields. Do not invent missing information.
 

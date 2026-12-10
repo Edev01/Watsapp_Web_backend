@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { interpretDhaSearch, phaseSearchKeeps, parseScrapedMessageId } = require('../smartLocationSearch');
-const { collectPhaseAreaNames, isPhaseAreaLabel, isPhaseAreaChip, phasePlaceCandidates, labelsFromConfirmed, searchTermsFromConfirmed, tagsFromGooglePlaces, specificAreaTerms, areaSpellingTerms, choosePlacesArea } = require('../ai/googlePhaseMap');
+const { rememberPin, areaOnlyPhases } = require('../phaseTerritory');
+const { collectPhaseAreaNames, isPhaseAreaLabel, isPhaseAreaChip, phasePlaceCandidates, labelsFromConfirmed, searchTermsFromConfirmed, tagsFromGooglePlaces, specificAreaTerms, areaSpellingTerms, choosePlacesArea, chipBelongsToPhase } = require('../ai/googlePhaseMap');
 
 test('bare dha is every DHA listing, not a phase', () => {
   assert.equal(interpretDhaSearch('dha').kind, 'dha-all');
@@ -43,17 +44,29 @@ test('defence view and clifton are not DHA phase searches', () => {
   assert.equal(interpretDhaSearch('sector 5').kind, 'other');
 });
 
-test('phase 5 to 7 cards stay in each of those phase searches', () => {
+test('a phase range stays on its saved phase, and a resolved phase is the only one', () => {
   const row = { phase: 5, phase_max: 7, area: 'DHA', vicinity: 'Phase 5 to 7' };
   assert.equal(phaseSearchKeeps(row, 5, []), true);
-  assert.equal(phaseSearchKeeps(row, 6, []), true);
-  assert.equal(phaseSearchKeeps(row, 7, []), true);
+  assert.equal(phaseSearchKeeps(row, 6, []), false);
+  assert.equal(phaseSearchKeeps(row, 7, []), false);
   assert.equal(phaseSearchKeeps(row, 8, []), false);
+  const resolved = { phase: 6, phase_max: 6, area: 'DHA', vicinity: 'Phase 5 to 7', phase_marks: [6] };
+  assert.equal(phaseSearchKeeps(resolved, 6, []), true);
+  assert.equal(phaseSearchKeeps(resolved, 5, []), false);
+  assert.equal(phaseSearchKeeps(resolved, 7, []), false);
+  const named = { phase: 6, phase_max: 6, area: 'DHA', vicinity: 'Phase 6, Phase 7', phase_marks: [6] };
+  assert.equal(phaseSearchKeeps(named, 6, []), true);
+  assert.equal(phaseSearchKeeps(named, 7, []), false);
 });
 
 test('clifton and defence view stay out of a DHA phase search', () => {
   assert.equal(phaseSearchKeeps({ area: 'Clifton', vicinity: 'Block 5', phase: null }, 5, []), false);
   assert.equal(phaseSearchKeeps({ area: 'Defence View', vicinity: 'Phase 2', phase: 2 }, 2, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'DHA Phase 8, Clifton', vicinity: '', phase: 8 }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'DHA Phase 8, Clifton', vicinity: '', phase: 8 }, 5, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'Khayaban-e-Bahria', vicinity: 'DHA Phase 7', phase: 7 }, 7, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Bahria Town Karachi', vicinity: 'Precinct 2', phase: 7 }, 7, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'DHA City Karachi', vicinity: 'B Market', phase: 2 }, 2, []), false);
 });
 
 test('phase area labels drop scraps and keep Phase 6 places', () => {
@@ -106,6 +119,22 @@ test('seher commercial prefers Seher Commercial Area over a Bukhari pin', () => 
   assert.equal(sahar.name, 'Seher Commercial Area');
 });
 
+test('murtaza lane stays in phase 8 when the stored phase is 5', () => {
+  const stored = { phase: 5, phase_marks: [5], area: 'Murtaza Lane 3', vicinity: '' };
+  assert.equal(phaseSearchKeeps(stored, 5, ['Badar Commercial']), false);
+  assert.equal(phaseSearchKeeps(stored, 8, ['Badar Commercial']), true);
+  const written = { phase: 6, area: 'Murtaza Commercial', vicinity: 'Phase 6' };
+  assert.equal(phaseSearchKeeps(written, 6, []), false);
+  assert.equal(phaseSearchKeeps(written, 8, []), true);
+  const near = { phase: null, phase_marks: [2], vicinity: 'Murtaza Lane 2, Near to Shaheen' };
+  assert.equal(phaseSearchKeeps(near, 2, []), false);
+  assert.equal(phaseSearchKeeps(near, 5, []), false);
+  assert.equal(phaseSearchKeeps(near, 8, []), true);
+  const both = { phase: 6, vicinity: 'Bukhari Commercial, Murtaza Commercial' };
+  assert.equal(phaseSearchKeeps(both, 8, []), false);
+  assert.equal(phaseSearchKeeps(both, 6, []), true);
+});
+
 test('phase 5 search drops a card whose place line says phase 8', () => {
   const phase8 = {
     phase: 5,
@@ -114,6 +143,7 @@ test('phase 5 search drops a card whose place line says phase 8', () => {
     summary: 'DHA Phase 5 Badar Commercial'
   };
   assert.equal(phaseSearchKeeps(phase8, 5, ['Badar Commercial', 'Hilal']), false);
+  assert.equal(phaseSearchKeeps(phase8, 8, []), true);
   const writtenOnly = {
     phase: null,
     area: 'Al-Murtaza Commercial',
@@ -133,6 +163,8 @@ test('phase 5 search drops a card whose place line says phase 8', () => {
     vicinity: ''
   };
   assert.equal(phaseSearchKeeps(areaOnly, 5, ['Badar Commercial']), true);
+  assert.equal(phaseSearchKeeps(areaOnly, 6, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Rahat Commercial', vicinity: '' }, 2, ['Rahat Commercial']), false);
 });
 
 test('Google phase areas keep commercials in that phase', () => {
@@ -244,13 +276,50 @@ test('google phase locations are the place tags, not shops or other phases', () 
 });
 
 test('phase 5 search drops other societies and unnamed scraps', () => {
-  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Clifton', vicinity: 'DHA' }, 5, ['Badar Commercial']), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Clifton', vicinity: 'DHA' }, 5, ['Badar Commercial']), true);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Clifton Block 5', vicinity: '' }, 5, []), false);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA City Karachi' }, 5, ['Badar Commercial']), false);
   assert.equal(phaseSearchKeeps({ phase: null, area: 'Bahria Town', vicinity: '' }, 5, ['market', 'bahria']), false);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'Florida Homes', vicinity: '' }, 5, ['Badar Commercial']), true);
   assert.equal(phaseSearchKeeps({ phase: 6, area: 'Rahat Commercial', vicinity: '' }, 6, ['Bukhari Commercial Area']), true);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA', vicinity: 'Phase 5' }, 5, []), true);
   assert.equal(phaseSearchKeeps({ phase: null, area: 'Badar Commercial', vicinity: '' }, 5, ['Badar Commercial']), true);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Rahat Commercial', vicinity: '' }, 6, []), true);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Rahat Commercial', vicinity: '' }, 2, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 8, area: 'Rahat Commercial', vicinity: '' }, 6, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 8, area: 'Rahat Commercial', vicinity: '' }, 8, []), false);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Ittehad', vicinity: '' }, 2, []), false);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Ittehad', vicinity: '' }, 6, []), true);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Khayaban-e-Ittehad', vicinity: '' }, 2, []), false);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Khayaban-e-Ittehad', vicinity: '' }, 7, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 2, area: 'Khayaban-e-Ittehad', vicinity: '' }, 2, []), false);
+  rememberPin('aa beachfront', 67.06647, 24.78668, [8]);
+  assert.deepEqual(areaOnlyPhases({ area: 'AA Beachfront', phase: 2 }), [8]);
+  assert.equal(phaseSearchKeeps({ area: 'AA Beachfront', phase: 2 }, 2, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'AA Beachfront', phase: 8 }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'DHA', vicinity: '' }, 6, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Rahat Commercial', vicinity: '' }, 2, ['Rahat Commercial', 'Bukhari']), false);
+});
+
+test('a phase chip stays only when the place belongs to that phase', () => {
+  assert.equal(chipBelongsToPhase('Rahat Commercial', 2), false);
+  assert.equal(chipBelongsToPhase('Rahat Commercial', 6), true);
+  assert.equal(chipBelongsToPhase('10 Commercial Street', 2), false);
+  assert.equal(chipBelongsToPhase('10 Commercial Street', 4), true);
+  assert.equal(chipBelongsToPhase('22nd Commercial Street', 2), false);
+  assert.equal(chipBelongsToPhase('22nd Commercial Street', 6), true);
+  assert.equal(chipBelongsToPhase('A Market', 2), true);
+  assert.equal(chipBelongsToPhase('Bader Commercial', 5), true);
+  assert.equal(chipBelongsToPhase('Tuheed Commercial', 2), false);
+  assert.equal(chipBelongsToPhase('Ittehad Commercial', 6), true);
+  assert.equal(chipBelongsToPhase('Khayaban-e-Ittehad', 2), false);
+  assert.equal(chipBelongsToPhase('Khayaban-e-Ittehad', 7), true);
+  assert.equal(chipBelongsToPhase('Sehar Commercial Phase 7', 7), true);
+  assert.equal(chipBelongsToPhase('Seher Commercial; Phase 4; Phase 2', 4), false);
+  assert.equal(chipBelongsToPhase('Phase 2 Commercial', 2), true);
+  assert.equal(chipBelongsToPhase('Commercial 3', 2), false);
+  assert.equal(chipBelongsToPhase('D Cutting', 8), true);
+  assert.equal(chipBelongsToPhase('Zamzama Commercial', 5), false);
 });
 
 test('a named place does not keep the neighboring commercial', () => {

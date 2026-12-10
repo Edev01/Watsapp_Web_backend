@@ -9,6 +9,7 @@
  */
 
 const JSONB_COLS = new Set(['entities', 'extract_trace']);
+const { applyTerritory } = require('../../phaseTerritory');
 
 async function withTx(db, fn) {
   const pool = db.pool && typeof db.pool.connect === 'function' ? db.pool : typeof db.connect === 'function' ? db : null;
@@ -36,7 +37,11 @@ async function withTx(db, fn) {
 async function insertRow(q, row) {
   const cols = Object.keys(row).filter((k) => row[k] !== undefined);
   const params = cols.map((k) => row[k]);
-  const ph = cols.map((k, i) => (JSONB_COLS.has(k) ? `$${i + 1}::jsonb` : `$${i + 1}`));
+  const ph = cols.map((k, i) => {
+    if (JSONB_COLS.has(k)) return `$${i + 1}::jsonb`;
+    if (k === 'phase_marks') return `$${i + 1}::smallint[]`;
+    return `$${i + 1}`;
+  });
   const res = await q.query(
     `INSERT INTO normalized_messages (${cols.join(', ')})
      VALUES (${ph.join(', ')})
@@ -72,6 +77,7 @@ async function saveMessageRows(db, messageId, rows) {
     let skipped = 0;
     for (const r of rows) {
       const row = { ...r };
+      applyTerritory(row);
       if (createdAt) row.created_at = createdAt;
       if (statusByIdx.has(row.listing_index)) row.property_status = statusByIdx.get(row.listing_index);
       const id = await insertRow(q, row);

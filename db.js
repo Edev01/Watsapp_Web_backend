@@ -319,6 +319,7 @@ async function runMigrationSteps(client) {
            ALTER TABLE normalized_messages ADD COLUMN IF NOT EXISTS place_resolved_at TIMESTAMPTZ;
            ALTER TABLE normalized_messages ADD COLUMN IF NOT EXISTS listing_kind TEXT;
            ALTER TABLE normalized_messages ADD COLUMN IF NOT EXISTS phase_max SMALLINT;
+           ALTER TABLE normalized_messages ADD COLUMN IF NOT EXISTS phase_marks SMALLINT[];
            ALTER TABLE normalized_messages ADD COLUMN IF NOT EXISTS price_flagged BOOLEAN DEFAULT FALSE;
            ALTER TABLE normalized_messages ADD COLUMN IF NOT EXISTS price_flag_reason TEXT;
            CREATE INDEX IF NOT EXISTS idx_nm_place_tags

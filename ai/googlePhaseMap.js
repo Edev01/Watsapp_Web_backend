@@ -366,9 +366,9 @@ function skipGoogleDhaPhaseFill(row) {
 }
 
 /**
- * Fill phase + a "Phase N" search tag where the LLM left phase empty.
- * One phase written in any location field is kept. Otherwise the first
- * location field Google can place in a single phase is used.
+ * Fill phase + a "Phase N" search tag where the model left phase empty.
+ * One phase written in the listing is kept. Otherwise the vicinity is sent
+ * to Google Geocoding and the phase in that address is saved.
  */
 async function fillMissingPhases(db, rows, lookup) {
   if (!Array.isArray(rows) || !rows.length) return rows;
@@ -382,7 +382,19 @@ async function fillMissingPhases(db, rows, lookup) {
       continue;
     }
     if (stated.length > 1) continue;
+    const queries = [];
+    const vicinity = String(row.vicinity || '')
+      .replace(/\bphase\s*(?:\d{1,2}|[ivx]{1,5})\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const vicinityKey = areaKey(vicinity);
+    if (vicinityKey.length >= 4 && !SKIP_PLACE.test(vicinityKey) && !GENERIC_PLACE.test(vicinityKey)) {
+      queries.push(vicinity);
+    }
     for (const place of placeCandidates(row)) {
+      if (!queries.some((query) => areaKey(query) === areaKey(place))) queries.push(place);
+    }
+    for (const place of queries.slice(0, 8)) {
       let n = null;
       if (lookup) {
         n = Number(await lookup(place));
@@ -1212,6 +1224,85 @@ async function correctDefenceArea(_db, query) {
   return { name: hit.name, terms, formatted: hit.formatted || '', via };
 }
 
+/** One DHA phase owns each commercial. Roads that cross phases are not chips. */
+const PLACE_HOME_PHASE = {
+  'aa beachfront': 8,
+  'hmr waterfront': 8,
+  'a market': 2,
+  'b market': 2,
+  burma: 1,
+  abbasi: 1,
+  shamsheer: 5,
+  shaheen: 6,
+  muhafiz: 6,
+  badar: 5,
+  tauheed: 5,
+  saba: 5,
+  khadda: 5,
+  stadium: 5,
+  rahat: 6,
+  bukhari: 6,
+  nishat: 6,
+  seher: 6,
+  hilal: 6,
+  shahbaz: 6,
+  shehbaz: 6,
+  muslim: 6,
+  ghazi: 6,
+  iqbal: 8,
+  jami: 7,
+  jamia: 7,
+  khalid: 8,
+  saadi: 7,
+  badban: 5,
+  murtaza: 8,
+  sahil: 8,
+  tariq: 8,
+  tipu: 8,
+  zulfiqar: 8,
+  zulfqar: 8,
+  zuliqar: 8,
+  arafat: 8,
+  peninsula: 8,
+  qasim: 8,
+  ayubia: 8,
+  ayoubia: 8,
+  ayyubia: 8
+};
+
+function homePhaseForPlace(name) {
+  const key = foldAreaKey(name);
+  if (!key) return null;
+  const numbered = key.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+commercial\b/);
+  if (numbered) {
+    const n = Number(numbered[1]);
+    if (n === 12) return 2;
+    if (n >= 13 && n <= 26) return 6;
+    if (n >= 1 && n <= 11) return 4;
+  }
+  if (/\bd\s*cutting\b/.test(key) || /\bzone\s*[a-e]\b/.test(key) || /\b[a-e]\s+zone\b/.test(key)) return 8;
+  if (/\bittehad\b/.test(key)) {
+    if (/\bcommercial\b/.test(key)) return 6;
+    if (/\bkhayaban\b/.test(key)) return 7;
+    return 6;
+  }
+  const homes = new Set();
+  for (const [stem, phase] of Object.entries(PLACE_HOME_PHASE)) {
+    if (new RegExp(`\\b${stem}\\b`).test(key)) homes.add(phase);
+  }
+  return homes.size === 1 ? [...homes][0] : null;
+}
+
+/** A chip stays on a phase search only when that place belongs to the phase. */
+function chipBelongsToPhase(name, phaseNumber) {
+  const want = Number(phaseNumber);
+  if (!want) return false;
+  const nums = new Set();
+  addPhaseNumbers(name, nums);
+  if (nums.size) return nums.size === 1 && nums.has(want);
+  return homePhaseForPlace(name) === want;
+}
+
 module.exports = {
   geocodeAddress,
   areaKey,
@@ -1241,6 +1332,8 @@ module.exports = {
   geocodePlace,
   resolvePlace,
   fillMissingPhases,
+  chipBelongsToPhase,
+  homePhaseForPlace,
   offerPlaceNames,
   correctSplitListingPhases
 };

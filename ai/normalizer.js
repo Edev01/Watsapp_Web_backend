@@ -206,6 +206,23 @@ async function skipWithoutModel(job) {
     return { id: job.id, ok: true, listings: 0 };
   }
 
+  const { messageHasPlaceOrPhase } = require('../phaseTerritory');
+  if (!messageHasPlaceOrPhase(job.message)) {
+    const rows = buildRows(
+      { is_property: false, language: 'en', listings: [] },
+      extractionContext(job, 'scrap-skip')
+    );
+    if (rows[0]) {
+      rows[0].intent = 'other';
+      rows[0].summary = '[skipped scrap with no place or phase]';
+      rows[0].model_used = 'scrap-skip';
+      rows[0].category = 'skipped';
+    }
+    await saveMessageRows(db, job.id, rows);
+    console.info(`[ai] Message ${job.id} skipped OpenAI — no place or phase`);
+    return { id: job.id, ok: true, listings: 0, provider: 'scrap-skip' };
+  }
+
   return null;
 }
 
@@ -217,6 +234,12 @@ async function persistExtraction(job, extraction, model, provider) {
   const rows = buildRows(extraction, extractionContext(job, model));
   await correctSplitListingPhases(rows);
   try {
+    const { applyKnownAreaPhase } = require('../phaseTerritory');
+    for (const row of rows) applyKnownAreaPhase(row);
+  } catch (err) {
+    console.info(`[phase] known area phase skipped: ${String(err.message || err).slice(0, 120)}`);
+  }
+  try {
     await fillMissingPhases(db, rows);
   } catch (err) {
     console.info(`[extract] google missing-phase fill skipped: ${String(err.message || err).slice(0, 120)}`);
@@ -225,6 +248,16 @@ async function persistExtraction(job, extraction, model, provider) {
     const { fillBtkNamedPrecincts } = require('./btkPrecincts');
     await fillBtkNamedPrecincts(rows);
   } catch (_) { /* named BTK precinct lookup is optional */ }
+  try {
+    const { resolveMultiPhaseRows, geocodeUnpinned } = require('../phaseTerritory');
+    const collapsed = await resolveMultiPhaseRows(rows);
+    if (collapsed.targets) {
+      console.info(`[phase] one phase for ${collapsed.targets} listing(s): google ${collapsed.google}, area ${collapsed.area}, saved ${collapsed.saved}`);
+    }
+    await geocodeUnpinned(db, rows);
+  } catch (err) {
+    console.info(`[extract] area pin geocode skipped: ${String(err.message || err).slice(0, 120)}`);
+  }
   const saved = await saveMessageRows(db, job.id, rows);
   const props = rows.filter((r) => r.is_property).length;
   console.info(

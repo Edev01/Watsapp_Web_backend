@@ -4,6 +4,8 @@
  * (so "phase vi" never matches "phase viii").
  */
 
+const { assignTerritory, phasesContaining, areaOnlyPhases, murtazaPlacePhase, isDhaCityListing, isBahriaTownListing, isCliftonNeighborhood, isDhaKarachiPhaseListing, learnedPhasesFor } = require('./phaseTerritory');
+
 const {
   correctLocalityTypos,
   localityVariants,
@@ -580,8 +582,7 @@ function isDefenceViewPlace(row) {
 }
 
 function isCliftonOnlyPlace(row) {
-  const text = locationPhaseText(row);
-  return /\bclifton\b/i.test(text) && !/\b(dha|d\.h\.a)\b/i.test(text);
+  return isCliftonNeighborhood(row);
 }
 
 function listingCoversPhase(row, want) {
@@ -594,33 +595,59 @@ function listingCoversPhase(row, want) {
   return false;
 }
 
-function areaListHit(loc, areas) {
-  const hay = String(loc || '').toLowerCase();
-  return (areas || []).some((name) => {
-    const n = String(name || '').toLowerCase().trim();
-    return n.length >= 4 && hay.includes(n);
-  });
+function rowPhaseNumbers(row) {
+  const text = [locationPhaseText(row), ...(Array.isArray(row?.place_tags) ? row.place_tags : [])].join(' ');
+  const nums = [];
+  for (let n = 1; n <= 12; n += 1) {
+    if (textHasPhase(text, n)) nums.push(n);
+  }
+  return nums;
+}
+
+function rowHasPhaseRange(row) {
+  const text = [locationPhaseText(row), ...(Array.isArray(row?.place_tags) ? row.place_tags : [])].join(' ');
+  return /\b(?:phase|pahse|phse|fase|ph)[\s-]*\d{1,2}\s*(?:to|and|-|\/)\s*(?:(?:phase|pahse|phse|fase|ph)[\s-]*)?\d{1,2}\b/i.test(text);
 }
 
 function phaseSearchKeeps(row, want, areas) {
   const wanted = Number(want);
   if (!wanted) return true;
-  const loc = locationPhaseText(row);
   if (isDefenceViewPlace(row)) return false;
-  if (/\bclifton\b/i.test(loc)) return false;
-  if (/\bbahria\b/i.test(loc)) return false;
-  if (/\b(dha\s+city|\bdck\b)/i.test(loc)) return false;
+  if (isDhaCityListing(row)) return false;
+  if (isBahriaTownListing(row)) return false;
+  if (isCliftonNeighborhood(row)) return false;
+  const learned = learnedPhasesFor(row);
+  if (learned && learned.length === 0) return false;
 
-  if (listingCoversPhase(row, wanted)) {
-    const phase = Number(row.phase);
-    const max = row.phase_max == null || row.phase_max === '' ? phase : Number(row.phase_max);
-    if (max !== phase) return true;
-    if (locationNamesOtherPhase(row, wanted)) return false;
-    return true;
+  if (murtazaPlacePhase(row) === 8) return wanted === 8;
+
+  const areaPhase = areaOnlyPhases(row);
+  if (areaPhase.length === 1) return areaPhase[0] === wanted;
+
+  const phase = row?.phase == null || row.phase === '' ? null : Number(row.phase);
+  const maxRaw = row?.phase_max == null || row.phase_max === '' ? null : Number(row.phase_max);
+  const max = maxRaw != null && phase != null && maxRaw >= phase ? maxRaw : phase;
+  const span = phase != null && max != null && max > phase;
+  const resolved = phase != null && !span;
+  const named = rowPhaseNumbers(row);
+  const multiText = named.length > 1 || rowHasPhaseRange(row);
+  const marks = Array.isArray(row?.phase_marks) ? [...new Set(row.phase_marks.map(Number))] : [];
+
+  // A resolved phase is the only phase, even when the text still names several.
+  if (resolved && multiText) return phase === wanted;
+  // A saved range matches its start until that row is resolved to one phase.
+  if (span) return phase === wanted;
+  if (named.length === 1) return named[0] === wanted;
+  if (resolved) return phase === wanted;
+  if (phase == null && marks.length === 1) return marks[0] === wanted;
+  if (phase == null && marks.length > 1) return false;
+  const assigned = assignTerritory(row);
+  if (assigned.phases.length === 1) return assigned.phases[0] === wanted;
+  if (row?.geo_lat != null && row?.geo_lng != null) {
+    const inside = phasesContaining(Number(row.geo_lng), Number(row.geo_lat));
+    if (inside.length === 1) return inside[0] === wanted;
   }
-  if (locationNamesOtherPhase(row, wanted)) return false;
-  if (textHasPhase(loc, wanted)) return true;
-  return areaListHit(loc, areas);
+  return false;
 }
 
 /** JS-side guard: does text contain phase N with proper boundaries? */
@@ -759,6 +786,28 @@ function interpretDhaSearch(raw) {
   return { kind: 'area', phaseNumber: null, area };
 }
 
+/** DHA City, Clifton, and Bahria searches. A phase query is not one of these. */
+function societySearchKind(parsed) {
+  const text = String(parsed?.rawQuery || parsed?.displayQuery || '')
+    .toLowerCase()
+    .replace(/\./g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text || /\bphase\b/.test(text)) return null;
+  if (/^(?:dck|dha city)\b/.test(text)) return 'dha-city';
+  if (/\bclifton\b/.test(text)) return 'clifton';
+  if (/\b(?:bahria|btk)\b/.test(text)) return 'bahria';
+  return null;
+}
+
+/** Keep a card in a society search. A DHA Karachi phase listing belongs in that phase. */
+function societySearchKeeps(row, kind) {
+  if (!kind) return true;
+  if (kind === 'dha-city') return isDhaCityListing(row) || !isDhaKarachiPhaseListing(row);
+  if (isDhaKarachiPhaseListing(row)) return false;
+  return true;
+}
+
 module.exports = {
   parseSmartLocationQuery,
   buildSmartLocationSql,
@@ -779,5 +828,7 @@ module.exports = {
   listingCoversPhase,
   isDefenceViewPlace,
   isCliftonOnlyPlace,
-  parseScrapedMessageId
+  parseScrapedMessageId,
+  societySearchKind,
+  societySearchKeeps
 };

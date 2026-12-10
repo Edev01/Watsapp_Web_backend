@@ -13,8 +13,9 @@ const { listUsers, getUserDetail, usageSummary, parseUsageQuery } = require('./a
 const { filterAndSortProperties, PROPERTY_STATUSES, normalizePropertyStatus, isValidPropertyStatus, expandLocationQuery } = require('./propertyHelper');
 const { userMessageFingerprint, userMessageBodyFingerprint } = require('./contentFingerprint');
 const { setExtraLocalities, correctLocalityTypos, canonicalizePlaceText, normalizePlaceKey, isKhayabanFamilyToken } = require('./pakistanLocalities');
-const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, interpretDhaSearch, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr } = require('./smartLocationSearch');
-const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea, googleLocationsForQuery, labelsFromConfirmed } = require('./ai/googlePhaseMap');
+const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, interpretDhaSearch, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr, societySearchKind, societySearchKeeps } = require('./smartLocationSearch');
+const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea, googleLocationsForQuery, labelsFromConfirmed, chipBelongsToPhase } = require('./ai/googlePhaseMap');
+const { postgisReady } = require('./phaseTerritory');
 const {
   interpretBtkSearch,
   precinctRegexes,
@@ -2806,28 +2807,85 @@ function chipFitsSearch(name, parsed) {
 
 function googlePlaceSql(parsed, params) {
   const placeLine = listingPlaceLineSql('n');
-  const names = parsed.googlePhaseAreas || [];
-  const areaClause = likeOr(placeLine, names, params);
   const want = Number(parsed.phaseNumber);
-  let sql = ` AND (${areaClause}`;
   if (want) {
     params.push(want);
     const phaseIdx = params.length;
-    sql += ` OR n.phase = $${phaseIdx}` +
-      ` OR (n.phase_max IS NOT NULL AND n.phase <= $${phaseIdx} AND n.phase_max >= $${phaseIdx})`;
-  }
-  sql += ')';
-  if (want) {
-    params.push(buildOtherPhaseRegex(want));
-    const otherIdx = params.length;
     params.push(buildPhaseRegex(want));
     const reIdx = params.length;
-    sql += ` AND NOT (${placeLine} ~* $${otherIdx} AND NOT (${placeLine} ~* $${reIdx}))`;
+    params.push(buildOtherPhaseRegex(want));
+    const otherIdx = params.length;
+    params.push('(^|[^a-z0-9])(phase|pahse|phse|fase|ph)[[:space:]-]*[0-9]{1,2}[[:space:]]*(to|and|-|/)[[:space:]]*((phase|pahse|phse|fase|ph)[[:space:]-]*)?[0-9]{1,2}([^a-z0-9]|$)');
+    const rangeIdx = params.length;
+    let inside = '';
+    if (postgisReady()) {
+      inside = ` OR (
+        n.phase IS NULL
+        AND cardinality(COALESCE(n.phase_marks, '{}')) = 0
+        AND NOT (${placeLine} ~* $${reIdx})
+        AND NOT (${placeLine} ~* $${otherIdx})
+        AND NOT (${placeLine} ~* $${rangeIdx})
+        AND n.geo_lat IS NOT NULL AND n.geo_lng IS NOT NULL AND EXISTS (
+          SELECT 1 FROM phase_boundaries b
+          WHERE b.phase_number = $${phaseIdx}
+            AND ST_Covers(b.boundary, ST_SetSRID(ST_MakePoint(n.geo_lng, n.geo_lat), 4326))
+        )
+      )`;
+    }
+    const noPhaseWords =
+      `NOT (${placeLine} ~* $${reIdx}) AND NOT (${placeLine} ~* $${otherIdx}) AND NOT (${placeLine} ~* $${rangeIdx})`;
+    let sql = ` AND (
+      (
+        n.phase = $${phaseIdx}
+        AND (n.phase_max IS NULL OR n.phase_max = n.phase)
+      )
+      OR (
+        ${placeLine} ~* $${reIdx}
+        AND NOT (${placeLine} ~* $${otherIdx})
+        AND NOT (${placeLine} ~* $${rangeIdx})
+        AND (n.phase IS NULL OR n.phase = $${phaseIdx})
+      )
+      OR (
+        n.phase = $${phaseIdx}
+        AND (n.phase_max IS NULL OR n.phase_max = n.phase)
+        AND (
+          ${placeLine} ~* $${rangeIdx}
+          OR (${placeLine} ~* $${reIdx} AND ${placeLine} ~* $${otherIdx})
+          OR (${noPhaseWords})
+        )
+      )
+      OR (
+        n.phase = $${phaseIdx}
+        AND n.phase_max IS NOT NULL
+        AND n.phase_max > n.phase
+        AND NOT (
+          ${placeLine} ~* $${otherIdx}
+          AND NOT (${placeLine} ~* $${reIdx})
+          AND NOT (${placeLine} ~* $${rangeIdx})
+        )
+      )
+      OR (
+        ${noPhaseWords}
+        AND n.phase IS NULL
+        AND cardinality(COALESCE(n.phase_marks, '{}')) = 1
+        AND $${phaseIdx} = ANY(n.phase_marks)
+      )
+      ${inside}
+    )`;
     sql += ` AND ${placeLine} !~* 'defen[cs]e\\s+view'`;
-    sql += ` AND ${placeLine} !~* '\\mclifton\\M'`;
+    sql += ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND ${placeLine} !~* '\\m(dha|d\\.h\\.a|defence|defense)\\M')`;
     sql += ` AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M'`;
     sql += ` AND ${placeLine} !~* '\\mdck\\M'`;
-    sql += ` AND NOT ${sqlIsBahriaPlace('n')}`;
+    sql += ` AND NOT (${placeLine} ~* '\\m(bahria[[:space:]]+town|btk|precincts?)\\M')`;
+    return { sql, parsed };
+  }
+  const areaClause = likeOr(placeLine, parsed.googlePhaseAreas || [], params);
+  let sql = ` AND (${areaClause})`;
+  const query = String(parsed.rawQuery || '').toLowerCase();
+  if (!/\bphase\b/.test(query) && /\bclifton\b/.test(query)) {
+    sql += ` AND NOT (${placeLine} ~* '\\m(dha|d\\.h\\.a|defence|defense)\\M' AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M')`;
+  } else if (!/\bphase\b/.test(query) && /\b(bahria|btk)\b/.test(query)) {
+    sql += ` AND NOT (${placeLine} ~* '\\m(dha|d\\.h\\.a|defence|defense)\\M' AND ${placeLine} !~* '\\m(bahria[[:space:]]+town|btk|precincts?)\\M')`;
   }
   return { sql, parsed };
 }
@@ -2846,10 +2904,10 @@ function phaseAreaSql(parsed, searchable, params) {
       ` AND ${areaClause}` +
       ` AND NOT (${placeLine} ~* $${otherIdx} AND NOT (${placeLine} ~* $${reIdx})) ` +
       ` AND ${placeLine} !~* 'defen[cs]e\\s+view'` +
-      ` AND ${placeLine} !~* '\\mclifton\\M'` +
+      ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND ${placeLine} !~* '\\m(dha|d\\.h\\.a|defence|defense)\\M')` +
       ` AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M'` +
       ` AND ${placeLine} !~* '\\mdck\\M'` +
-      ` AND NOT ${sqlIsBahriaPlace('n')}`,
+      ` AND NOT (${placeLine} ~* '\\m(bahria[[:space:]]+town|btk|precincts?)\\M')`,
     parsed
   };
 }
@@ -2934,26 +2992,35 @@ async function buildPropertySearchWhere(filters, userId) {
 
   const location = String(filters.location || '').trim();
   if (location) {
-    // Every location search asks Google for the places, then keeps inventory tagged with those places.
-    // A Google miss still matches the words the user typed, so any area stays searchable.
-    let found = { areas: [], labels: [] };
-    try {
-      found = await googleLocationsForQuery(location) || found;
-    } catch (err) {
-      console.error('[search] google locations failed', err && err.message);
-    }
     const intent = interpretDhaSearch(location) || { kind: 'other', phaseNumber: null };
+    const phaseSearch = intent.kind === 'phase' && intent.phaseNumber;
+    // A phase search uses the phase number on the listing. A named-place search
+    // asks Google for that place, then keeps inventory tagged with those words.
+    let found = { areas: [], labels: [], tokens: [] };
+    if (!phaseSearch) {
+      try {
+        found = await googleLocationsForQuery(location) || found;
+      } catch (err) {
+        console.error('[search] google locations failed', err && err.message);
+      }
+    }
     parsedLocation = parseSmartLocationQuery(location);
-    parsedLocation.phaseNumber = intent.kind === 'phase' ? intent.phaseNumber : null;
+    parsedLocation.phaseNumber = phaseSearch ? intent.phaseNumber : null;
     parsedLocation.mustGroups = [];
     parsedLocation.placeOnlyGroups = [];
     parsedLocation.searchRegexes = [];
-    parsedLocation.regionMode = intent.kind === 'phase' ? 'phase' : 'google';
+    parsedLocation.regionMode = phaseSearch ? 'phase' : 'google';
     parsedLocation.rawQuery = location;
-    const areas = Array.isArray(found.areas) ? found.areas.filter((name) => String(name || '').trim()) : [];
-    parsedLocation.googlePhaseAreas = areas.length ? areas : [location];
-    parsedLocation.phaseAreaLabels = Array.isArray(found.labels) ? found.labels : [];
-    parsedLocation.queryTokens = Array.isArray(found.tokens) ? found.tokens : [];
+    if (phaseSearch) {
+      parsedLocation.googlePhaseAreas = [];
+      parsedLocation.phaseAreaLabels = [];
+      parsedLocation.queryTokens = [];
+    } else {
+      const areas = Array.isArray(found.areas) ? found.areas.filter((name) => String(name || '').trim()) : [];
+      parsedLocation.googlePhaseAreas = areas.length ? areas : [location];
+      parsedLocation.phaseAreaLabels = Array.isArray(found.labels) ? found.labels : [];
+      parsedLocation.queryTokens = Array.isArray(found.tokens) ? found.tokens : [];
+    }
     regionClass = {
       mode: parsedLocation.regionMode,
       terms: [],
@@ -3338,7 +3405,7 @@ function narrowSearchRows(rows, parsedLocation, regionClass, filters) {
     if (!/\bbahria\b/.test(qLow)) {
       next = next.filter((r) => {
         const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''}`.toLowerCase();
-        if (/\bbahria\b/.test(place) && !/\b(dha|defence|defense)\b/.test(place)) return false;
+        if (/\b(bahria\s+town|\bbtk\b|precincts?)\b/.test(place) && !/\b(dha|defence|defense)\b/.test(place)) return false;
         return true;
       });
     }
@@ -3373,10 +3440,15 @@ function narrowSearchRows(rows, parsedLocation, regionClass, filters) {
     next = next.filter((r) => {
       if (!queryMentionsBahria) {
         const place = `${r.area || ''} ${r.vicinity || ''} ${r.city || ''}`.toLowerCase();
-        if (/\bbahria\b/.test(place) && !/\b(dha|defence|defense)\b/.test(place)) return false;
+        if (/\b(bahria\s+town|\bbtk\b|precincts?)\b/.test(place) && !/\b(dha|defence|defense)\b/.test(place)) return false;
       }
       return phaseSearchKeeps(r, want, parsedLocation.googlePhaseAreas || []);
     });
+  }
+
+  const societyKind = societySearchKind(parsedLocation);
+  if (societyKind) {
+    next = next.filter((row) => societySearchKeeps(row, societyKind));
   }
 
   if (parsedLocation && parsedLocation.regionMode === 'google' && Array.isArray(parsedLocation.queryTokens) && parsedLocation.queryTokens.length) {
@@ -3443,7 +3515,7 @@ const runPropertySearch = async (req) => {
              n.summary, n.property_status, n.created_at, n.category, n.intent, n.sentiment,
              n.listing_index, n.listing_excerpt, n.place_tags, n.phase, n.phase_max,
              n.listing_kind, n.price_flagged, n.price_flag_reason,
-             n.location_text, n.street_text,
+             n.location_text, n.street_text, n.geo_lat, n.geo_lng, n.phase_marks,
              LEFT(COALESCE(NULLIF(TRIM(n.listing_excerpt), ''), NULLIF(TRIM(n.summary), ''), m.message), 800) AS raw_message,
              m.timestamp AS message_timestamp, m.from_me, m.user_id,
              m.seq_in_chat, m.seq_in_chat AS "seqInChat",
@@ -3583,7 +3655,14 @@ const runPropertySearch = async (req) => {
       : [];
     const inventoryNames = [];
     if (parsedLocation) {
-      for (const row of (chipRows.length ? chipRows : properties)) {
+      const wantPhase = Number(parsedLocation.phaseNumber);
+      const nameRows = (chipRows.length ? chipRows : properties).filter((row) => {
+        if (parsedLocation.regionMode !== 'phase' || !wantPhase) return true;
+        const phase = row.phase == null || row.phase === '' ? null : Number(row.phase);
+        const max = row.phase_max == null || row.phase_max === '' ? phase : Number(row.phase_max);
+        return phase === wantPhase && max === phase;
+      });
+      for (const row of nameRows) {
         const tags = Array.isArray(row.place_tags) ? row.place_tags : [];
         for (const bit of [row.area, row.vicinity, row.location_text, ...tags]) {
           const text = String(bit || '').trim();
@@ -3593,9 +3672,14 @@ const runPropertySearch = async (req) => {
     }
     const seenAreas = new Set();
     const phaseAreas = [];
-    for (const name of [...googleLabels, ...labelsFromConfirmed(inventoryNames)]) {
+    const chipNames = parsedLocation && parsedLocation.regionMode === 'phase'
+      ? labelsFromConfirmed(inventoryNames)
+      : [...googleLabels, ...labelsFromConfirmed(inventoryNames)];
+    for (const name of chipNames) {
       const key = String(name || '').trim().toLowerCase();
       if (!key || seenAreas.has(key) || !chipFitsSearch(name, parsedLocation)) continue;
+      if (parsedLocation && parsedLocation.regionMode === 'phase'
+        && !chipBelongsToPhase(name, parsedLocation.phaseNumber)) continue;
       seenAreas.add(key);
       phaseAreas.push(String(name).trim());
     }
@@ -5116,6 +5200,10 @@ async function refreshLocalityGazetteer() {
 (async () => {
   try {
     await db.initializeDb();
+    const { ensurePhaseStore } = require('./phaseTerritory');
+    await ensurePhaseStore(db).catch((err) => {
+      console.warn('[phase] territory store skipped:', err.message);
+    });
     if (typeof db.migrateSeqLabels === 'function') {
       await db.migrateSeqLabels();
     }
