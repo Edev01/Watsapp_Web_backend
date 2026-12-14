@@ -42,6 +42,9 @@ async function startSession(userId) {
     throw err;
   }
   const session = ensureSession(userId);
+  if (session._holdUntil > Date.now()) {
+    return { userId: Number(userId), status: 'paused', retryAt: session._holdUntil };
+  }
   return session.start();
 }
 
@@ -115,6 +118,7 @@ async function pollClaims() {
       if (status !== 'linked' && status !== 'waiting') continue;
       wanted.add(userId);
       const session = sessions.get(userId);
+      if (session?._holdUntil > Date.now()) continue;
       if (session?.client || session?.ready) continue;
       const live = [...sessions.values()].filter((s) => s.client || s.ready).length;
       if (live >= config.maxLiveSessions) {
@@ -253,6 +257,8 @@ async function main() {
 
       if (pathname === `/sessions/${userId}/start` && req.method === 'POST') {
         try {
+          const existing = sessions.get(userId);
+          if (existing) existing._holdUntil = 0;
           const out = await startSession(userId);
           return send(res, 200, out);
         } catch (err) {

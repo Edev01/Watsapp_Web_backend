@@ -136,8 +136,9 @@ function buildUserMessage(cleanedText, { sender } = {}) {
  */
 function buildBatchUserMessage(items) {
   const blocks = items.map((item, index) => {
+    const group = item.chatName ? `group: ${item.chatName}\n` : '';
     const who = item.sender ? `sender: ${item.sender}\n` : '';
-    return `[${index + 1}] id=${item.id}\n${who}${item.text}`;
+    return `[${index + 1}] id=${item.id}\n${group}${who}${item.text}`;
   });
   return [
     'Normalize every message below in one response.',

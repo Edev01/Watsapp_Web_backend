@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { assignTerritory, phasesContaining, pointInKey, applyKnownAreaPhase, isDhaKarachiPhaseListing, rememberPin, areaOnlyPhases } = require('../phaseTerritory');
+const { assignTerritory, phasesContaining, pointInKey, applyKnownAreaPhase, phaseFromEarlierListings, isDhaKarachiPhaseListing, rememberPin, areaOnlyPhases } = require('../phaseTerritory');
 
 test('a named commercial with no phase is pinned inside its ring', () => {
   const rahat = assignTerritory({ is_property: true, phase: null, area: 'Rahat Commercial' });
@@ -98,6 +98,63 @@ test('DHA City, Bahria Town, and Clifton blocks do not take a Defence phase', ()
   assert.equal(isDhaKarachiPhaseListing(street), true);
   assert.equal(applyKnownAreaPhase(street), false);
   assert.equal(street.phase, 7);
+});
+
+test('a place with one older phase copies that phase', async () => {
+  const db = {
+    query: async () => ({ rows: [{ phase: 6, n: 9 }, { phase: 8, n: 1 }] })
+  };
+  const row = { is_property: true, phase: null, area: 'Beach Street', whatsapp_message_id: 5 };
+  assert.equal(await phaseFromEarlierListings(db, row), true);
+  assert.equal(row.phase, 6);
+  assert.deepEqual(row.phase_marks, [6]);
+});
+
+test('a split older vote does not assign a phase', async () => {
+  const db = {
+    query: async () => ({ rows: [{ phase: 6, n: 5 }, { phase: 8, n: 4 }] })
+  };
+  const row = { is_property: true, phase: null, area: 'Beach Street', whatsapp_message_id: 5 };
+  assert.equal(await phaseFromEarlierListings(db, row), false);
+  assert.equal(row.phase, null);
+});
+
+test('a card that names two phases and a bare Gulshan block leave the phase search', () => {
+  const mixed = {
+    is_property: true,
+    phase: 6,
+    area: null,
+    vicinity: 'Zulfiqar Street 5, Khalid Commercial, Main Ittehad, Al Murtaza, DHA Phase 8'
+  };
+  assert.equal(applyKnownAreaPhase(mixed), true);
+  assert.equal(mixed.phase, null);
+  const expo = { is_property: true, phase: 8, area: 'Gulshan', vicinity: 'Nearby Expo Center' };
+  assert.equal(applyKnownAreaPhase(expo), true);
+  assert.equal(expo.phase, null);
+});
+
+test('PECHS, Bahria Heights, and DHA VIII stay in their own places', () => {
+  const pechs = { is_property: true, phase: 5, area: 'PECHS', vicinity: 'Block 2' };
+  assert.equal(applyKnownAreaPhase(pechs), true);
+  assert.equal(pechs.phase, null);
+  const heights = { is_property: true, phase: 1, area: 'P8 Plot', vicinity: 'Near Bahria Heights' };
+  assert.equal(applyKnownAreaPhase(heights), true);
+  assert.equal(heights.phase, null);
+  const eight = { is_property: true, phase: 7, area: 'DHA VIII', vicinity: null };
+  assert.equal(applyKnownAreaPhase(eight), true);
+  assert.equal(eight.phase, 8);
+});
+
+test('Khalid Commercial is phase 7 and Gulshan-e-Iqbal is not a DHA phase', () => {
+  const commercial = { is_property: true, phase: 8, phase_max: 8, phase_marks: [8], area: 'Khalid Commercial', vicinity: 'Phase 7 Extension' };
+  assert.equal(applyKnownAreaPhase(commercial), true);
+  assert.equal(commercial.phase, 7);
+  assert.equal(areaOnlyPhases(commercial)[0], 7);
+
+  const gulshan = { is_property: true, phase: 8, phase_marks: [8], area: 'Gulshan-e-Iqbal', vicinity: 'Blk 60ft road' };
+  assert.equal(applyKnownAreaPhase(gulshan), true);
+  assert.equal(gulshan.phase, null);
+  assert.equal(areaOnlyPhases({ area: 'Gulshan-e-Iqbal' }).length, 0);
 });
 
 test('phase 7 extension places sit in the extension ring and search as phase 7', () => {

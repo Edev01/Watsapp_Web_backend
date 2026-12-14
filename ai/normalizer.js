@@ -169,6 +169,7 @@ function extractionContext(job, model) {
     sender: job.sender,
     senderPhone: job.sender_phone,
     messageText: job.message || '',
+    chatName: job.chat_name || '',
     userId: job.user_id,
     model
   };
@@ -234,8 +235,11 @@ async function persistExtraction(job, extraction, model, provider) {
   const rows = buildRows(extraction, extractionContext(job, model));
   await correctSplitListingPhases(rows);
   try {
-    const { applyKnownAreaPhase } = require('../phaseTerritory');
-    for (const row of rows) applyKnownAreaPhase(row);
+    const { applyKnownAreaPhase, phaseFromEarlierListings } = require('../phaseTerritory');
+    for (const row of rows) {
+      applyKnownAreaPhase(row);
+      await phaseFromEarlierListings(db, row);
+    }
   } catch (err) {
     console.info(`[phase] known area phase skipped: ${String(err.message || err).slice(0, 120)}`);
   }
@@ -366,6 +370,15 @@ async function normalizeAiChunk(jobs, { keepOnFailure = false, finalAttempt = fa
       console.warn(
         `[ai] OpenAI batch of ${jobs.length} failed (attempt ${attempt}/2): ${String(err.message || err).slice(0, 160)}`
       );
+      const { saveNormalizeFailure } = require('./normalizeFailures');
+      await saveNormalizeFailure({
+        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        attempt,
+        reason: 'batch_error',
+        jobs,
+        missingIds: jobs.map((job) => Number(job.id)),
+        responseText: err.responseText || err.message
+      });
     }
   }
   if (lastErr) {
@@ -410,6 +423,18 @@ async function normalizeAiChunk(jobs, { keepOnFailure = false, finalAttempt = fa
     } finally {
       await releaseClaim(job.id, EXTRACT_V2_MODEL);
     }
+  }
+  if (extracted.missing.length) {
+    const { saveNormalizeFailure } = require('./normalizeFailures');
+    await saveNormalizeFailure({
+      model: extracted.model,
+      attempt: finalAttempt ? 2 : 1,
+      reason: 'missing_ids',
+      jobs,
+      missingIds: extracted.missing,
+      responseJson: extracted.parsed,
+      responseText: extracted.responseText
+    });
   }
   console.info(
     `[ai] OpenAI batch ${jobs.length} message(s) → ${extracted.byId.size} matched, ${extracted.missing.length} missing`
@@ -667,7 +692,14 @@ async function loadPendingJobs(targetModel, userId, window, { ignoreSkips = true
     : '';
 
   const result = await db.query(
-    `SELECT m.id, m.user_id, m.chat_jid, m.sender, m.sender_phone, m.message
+    `SELECT m.id, m.user_id, m.chat_jid, m.sender, m.sender_phone, m.message,
+            (
+              SELECT c.name FROM whatsapp_chats c
+               WHERE c.jid = m.chat_jid
+                 AND c.user_id IS NOT DISTINCT FROM m.user_id
+               ORDER BY c.id DESC
+               LIMIT 1
+            ) AS chat_name
      FROM whatsapp_messages m
      WHERE m.message IS NOT NULL
        AND TRIM(m.message) <> ''
@@ -678,17 +710,6 @@ async function loadPendingJobs(targetModel, userId, window, { ignoreSkips = true
        AND NOT EXISTS (
          SELECT 1 FROM normalize_claims c
          WHERE c.whatsapp_message_id = m.id AND c.model_used = $1
-       )
-       -- Skip exact body already normalized for this user (repost with new timestamp)
-       AND NOT EXISTS (
-         SELECT 1
-         FROM whatsapp_messages m2
-         INNER JOIN normalized_messages n2 ON n2.whatsapp_message_id = m2.id
-         WHERE m2.user_id IS NOT DISTINCT FROM m.user_id
-           AND m2.id <> m.id
-           AND length(COALESCE(m.message, '')) >= 40
-           AND md5(regexp_replace(lower(left(m2.message, 800)), E'\\s+', ' ', 'g'))
-             = md5(regexp_replace(lower(left(m.message, 800)), E'\\s+', ' ', 'g'))
        )
        ${userFilter}
        ${skipFilter}
@@ -707,6 +728,7 @@ async function loadPendingJobs(targetModel, userId, window, { ignoreSkips = true
     chat_jid: row.chat_jid,
     sender: row.sender,
     sender_phone: row.sender_phone || null,
+    chat_name: row.chat_name || '',
     message: row.message
   }));
 }
@@ -785,17 +807,16 @@ async function callIntervalSlice(jobs) {
 
 /**
  * Every 20 minutes, every pending message after the id and date cutoff is drained
- * in this same hit. Calls are chunks of NORMALIZE_AI_BATCH so each reply can name
- * every id. An empty pending set does not call. A chunk the model omits is retried
- * once in this hit; if it is still pending, the next hit includes it again.
+ * in this same hit, in one OpenAI call. An empty pending set does not call.
+ * Ids the reply omits are retried once in this hit; if they are still pending,
+ * the next hit includes them again.
  */
 async function processIntervalBatch(userId) {
   await ensureBatchWindow();
   alreadySentIds.clear();
 
-  const { NORMALIZE_AI_BATCH } = require('./extract/extractor');
   const minutes = Math.round(normalizeIntervalMs() / 60000);
-  const modelName = process.env.OPENAI_MODEL || process.env.EXTRACT_MODEL || 'gpt-5-nano';
+  const modelName = process.env.OPENAI_MODEL || process.env.EXTRACT_MODEL || 'gpt-4o-mini';
   const outcomes = [];
   let calledApi = false;
   let held = false;
@@ -810,18 +831,15 @@ async function processIntervalBatch(userId) {
     if (!announced) {
       console.info(
         `[ai] ${minutes}-minute hit: draining every pending message above the cutoff ` +
-          `in OpenAI calls of up to ${NORMALIZE_AI_BATCH} (${modelName})`
+          `in one OpenAI call (${modelName})`
       );
       announced = true;
     }
 
-    const chunks = [];
-    for (let i = 0; i < gathered.aiJobs.length; i += NORMALIZE_AI_BATCH) {
-      chunks.push(gathered.aiJobs.slice(i, i + NORMALIZE_AI_BATCH));
-    }
+    const chunks = [gathered.aiJobs];
     totalJobs += gathered.aiJobs.length;
     console.info(
-      `[ai] ${gathered.aiJobs.length} pending message(s) in this pass, ${chunks.length} call(s)`
+      `[ai] ${gathered.aiJobs.length} pending message(s) in this pass, 1 call`
     );
 
     let passCalled = false;
@@ -984,7 +1002,7 @@ async function processUnnormalizedMessages({
 
   console.info(
     `[ai] Processing ${claimed.length} messages ` +
-      `(llm=openai/${process.env.OPENAI_MODEL || process.env.EXTRACT_MODEL || 'gpt-5-nano'} batch=${need}, tenants=${JSON.stringify(tenantCounts)})`
+      `(llm=openai/${process.env.OPENAI_MODEL || process.env.EXTRACT_MODEL || 'gpt-4o-mini'} batch=${need}, tenants=${JSON.stringify(tenantCounts)})`
   );
 
   const started = Date.now();
@@ -1027,8 +1045,33 @@ async function processUnnormalizedMessages({
   };
 }
 
+/** Save one model result onto a scraped message after an admin sets its id. */
+async function saveAssignedExtraction(messageId, rawResult, model) {
+  const { validate } = require('./extract/extractor');
+  const { rows } = await db.query(
+    `SELECT m.id, m.user_id, m.chat_jid, m.sender, m.sender_phone, m.message,
+            (
+              SELECT c.name FROM whatsapp_chats c
+               WHERE c.jid = m.chat_jid
+                 AND c.user_id IS NOT DISTINCT FROM m.user_id
+               ORDER BY c.id DESC
+               LIMIT 1
+            ) AS chat_name
+       FROM whatsapp_messages m
+      WHERE m.id = $1`,
+    [Number(messageId)]
+  );
+  if (!rows.length) {
+    const err = new Error(`Message ${messageId} was not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+  return persistExtraction(rows[0], validate(rawResult), model || 'admin-assign', 'admin-assign');
+}
+
 module.exports = {
   processUnnormalizedMessages,
+  saveAssignedExtraction,
   fairPick,
   releaseStaleClaims,
   tenantId,

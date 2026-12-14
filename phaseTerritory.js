@@ -36,6 +36,7 @@ const KNOWN_PINS = {
   muhafiz: [67.0635346, 24.7984084],
   iqbal: [67.06887, 24.7796495],
   khalid: [67.0703116, 24.7763369],
+  'khayaban e khalid': [67.0703116, 24.7763369],
   'aa beachfront': [67.0750403, 24.7512343],
   'hmr waterfront': [67.0750403, 24.7512343]
 };
@@ -72,7 +73,6 @@ const PLACES = [
   { stem: 'jami', numbers: [7], pinKey: '7' },
   { stem: 'saadi', numbers: [7], pinKey: '7' },
   { stem: 'badban', numbers: [5], pinKey: '5' },
-  { stem: 'khalid', numbers: [8], pinKey: '8' },
   { stem: 'abbasi', numbers: [7], pinKey: '7e' },
   { stem: 'tariq', numbers: [7], pinKey: '7e' },
   { stem: 'ayubia', numbers: [7], pinKey: '7e' },
@@ -147,6 +147,9 @@ function messageHasPlaceOrPhase(text) {
   if (!raw.trim()) return false;
   if (statedPhasesIn(raw).length) return true;
   if (/\b(?:bahria|btk|precincts?|clifton)\b/i.test(raw)) return true;
+  // A stated location counts even when it is outside the DHA place list.
+  if (/\blocation\s*:/i.test(raw)) return true;
+  if (/\b(?:islamabad|rawalpindi|murree|patriata|bharakahu|bhara\s+kahu)\b/i.test(raw)) return true;
   const key = fold(raw);
   const withoutStreets = key
     .replace(/\b\p{L}{3,}\s+(?:street|st|road|rd|lane|ln)\b/gu, ' ')
@@ -292,6 +295,16 @@ function matchPlace(key) {
   }
   if (/\bkhayaban\b/.test(key) && /\btariq\b/.test(key)) {
     return { numbers: [6], pinKey: '6', stem: 'khayaban e tariq' };
+  }
+  if (/\bdha\s+viii\b/.test(key) || /\bdha\s+8\b/.test(key)) {
+    return { numbers: [8], pinKey: '8', stem: 'dha 8' };
+  }
+  if (/\bgulshan\b/.test(key)) return null;
+  if (/\bkhalid\b/.test(key) && /\bcommercial\b/.test(key)) {
+    return { numbers: [7], pinKey: '7e', stem: 'khalid commercial' };
+  }
+  if (/\bkhayaban\b/.test(key) && /\bkhalid\b/.test(key)) {
+    return { numbers: [8], pinKey: '8', stem: 'khayaban e khalid' };
   }
   for (const place of PLACES) {
     if (new RegExp(`\\b${place.stem}\\b`).test(key)) return place;
@@ -499,7 +512,7 @@ function locationKeys(row) {
 
 /** Phase saved from a Google pin for this place. Empty means the pin is outside every phase. */
 function learnedPhasesFor(row) {
-  if (!row || isDhaCityListing(row) || isBahriaTownListing(row) || isCliftonNeighborhood(row)) return null;
+  if (!row || isDhaCityListing(row) || isBahriaTownListing(row) || isCliftonNeighborhood(row) || isOutsideDhaNeighborhood(row)) return null;
   for (const key of locationKeys(row)) {
     if (placeFromKey(key)) continue;
     const phases = learnedPins.get(`${key}|phases`);
@@ -539,7 +552,42 @@ function isDhaCityListing(row) {
 
 /** Bahria Town Karachi or a precinct. Khayaban-e-Bahria in DHA is not this. */
 function isBahriaTownListing(row) {
-  return /\b(?:bahria\s+town|\bbtk\b|precincts?)\b/i.test(societyText(row));
+  const text = societyText(row);
+  if (/\b(?:bahria\s+town|\bbtk\b|precincts?|bahria\s+heights?)\b/i.test(text)) return true;
+  return /\bphase\s*(?:9|1\d)[a-z]\b/i.test(text);
+}
+
+/** Karachi neighborhoods that are not a Defence phase. */
+function isOutsideDhaNeighborhood(row) {
+  const text = societyText(row);
+  if (isGulshanNeighborhood(row)) return true;
+  if (/\b(?:pechs|dhoraji|gulistan|civil\s+lines|nagan|superhighway)\b/i.test(text)) return true;
+  if (/\bjohar\b/i.test(text)) {
+    const dhaPhase = /\b(?:dha|defence|defense)\b/i.test(text) && statedPhasesIn(text).some((n) => n >= 1 && n <= 8);
+    if (!dhaPhase) return true;
+  }
+  if (/\bphase\s*(?:1[3-9]|[2-9]\d)\b/i.test(text) && !statedPhasesIn(text).some((n) => n >= 1 && n <= 12)) return true;
+  return false;
+}
+
+/** Gulshan-e-Iqbal and the other Gulshan blocks are not DHA. Khayaban-e-Iqbal is. */
+function isGulshanNeighborhood(row) {
+  const place = [row?.area, row?.vicinity, row?.location_text, row?.street_text].filter(Boolean).join(' ');
+  if (!/\bgulshan\b/i.test(place)) return false;
+  if (/\b(?:khayaban|commercial)\b/i.test(place)) return false;
+  if (/\b(?:dha|defence|defense)\b/i.test(place) && statedPhasesIn(place).some((n) => n >= 1 && n <= 8)) return false;
+  return true;
+}
+
+/** One card that names two different known places does not belong to either phase search. */
+function conflictingPlacePhases(row) {
+  const text = [row?.area, row?.vicinity, row?.location_text].filter(Boolean).join(' | ');
+  const phases = new Set();
+  for (const part of text.split(/[|,;/]+/)) {
+    const hit = placeFromKey(fold(stripPhaseWords(part)));
+    if (hit && hit.numbers.length === 1) phases.add(hit.numbers[0]);
+  }
+  return phases.size > 2;
 }
 
 /** Clifton blocks, boat basin, and Seaview. A DHA phase that mentions Clifton is not this. */
@@ -557,7 +605,7 @@ function isCliftonNeighborhood(row) {
  */
 function isDhaKarachiPhaseListing(row) {
   if (!row || row.is_property === false) return false;
-  if (isDhaCityListing(row) || isBahriaTownListing(row)) return false;
+  if (isDhaCityListing(row) || isBahriaTownListing(row) || isOutsideDhaNeighborhood(row)) return false;
   if (murtazaPlacePhase(row) === 8) return true;
   if (areaOnlyPhases(row).length === 1) return true;
   const text = societyText(row);
@@ -568,7 +616,7 @@ function isDhaKarachiPhaseListing(row) {
 function releaseWrongSocietyPhase(row) {
   if (!row || row.is_property === false) return false;
   if (isDhaKarachiPhaseListing(row)) return false;
-  if (!isDhaCityListing(row) && !isBahriaTownListing(row) && !isCliftonNeighborhood(row)) return false;
+  if (!isDhaCityListing(row) && !isBahriaTownListing(row) && !isCliftonNeighborhood(row) && !isOutsideDhaNeighborhood(row)) return false;
   const phase = row.phase == null || row.phase === '' ? null : Number(row.phase);
   const marks = Array.isArray(row.phase_marks) ? row.phase_marks : [];
   if (phase == null && row.phase_max == null && !marks.length) return false;
@@ -578,10 +626,52 @@ function releaseWrongSocietyPhase(row) {
   return true;
 }
 
+/**
+ * When this place already has one phase on older listings, use that phase.
+ * A split vote, a society listing, or a phase already chosen is left alone.
+ */
+async function phaseFromEarlierListings(db, row) {
+  if (!db || !row || row.is_property === false) return false;
+  if (row.phase != null && row.phase !== '') return false;
+  if (isDhaCityListing(row) || isBahriaTownListing(row) || isCliftonNeighborhood(row) || isOutsideDhaNeighborhood(row)) return false;
+  const keys = locationKeys(row);
+  const key = keys.find((item) => item.length >= 5);
+  if (!key) return false;
+  const { rows } = await db.query(
+    `SELECT phase, count(*)::int AS n
+       FROM normalized_messages
+      WHERE is_property IS TRUE
+        AND phase BETWEEN 1 AND 12
+        AND (phase_max IS NULL OR phase_max = phase)
+        AND ($2::int IS NULL OR whatsapp_message_id <> $2)
+        AND regexp_replace(lower(coalesce(area, '')), '[^a-z0-9]+', ' ', 'g') = $1
+      GROUP BY phase`,
+    [key, row.whatsapp_message_id == null ? null : Number(row.whatsapp_message_id)]
+  );
+  const total = rows.reduce((sum, item) => sum + item.n, 0);
+  if (total < 3) return false;
+  rows.sort((a, b) => b.n - a.n);
+  if (rows[0].n / total < 0.8) return false;
+  const phase = Number(rows[0].phase);
+  row.phase = phase;
+  row.phase_max = phase;
+  row.phase_marks = [phase];
+  return true;
+}
+
 /** A known place name sets the one phase. A street-only scrap does not. */
 function applyKnownAreaPhase(row) {
   if (!row || row.is_property === false) return false;
-  if (isDhaCityListing(row) || isBahriaTownListing(row) || isCliftonNeighborhood(row)) {
+  if (conflictingPlacePhases(row)) {
+    const phase = row.phase == null || row.phase === '' ? null : Number(row.phase);
+    const marks = Array.isArray(row.phase_marks) ? row.phase_marks : [];
+    if (phase == null && row.phase_max == null && !marks.length) return false;
+    row.phase = null;
+    row.phase_max = null;
+    row.phase_marks = [];
+    return true;
+  }
+  if (isDhaCityListing(row) || isBahriaTownListing(row) || isCliftonNeighborhood(row) || isOutsideDhaNeighborhood(row)) {
     return releaseWrongSocietyPhase(row);
   }
   const learned = learnedPhasesFor(row);
@@ -769,12 +859,16 @@ module.exports = {
   messageHasPlaceOrPhase,
   areaOnlyPhases,
   applyKnownAreaPhase,
+  phaseFromEarlierListings,
   learnedPhasesFor,
   rememberPin,
   murtazaPlacePhase,
   isDhaCityListing,
   isBahriaTownListing,
   isCliftonNeighborhood,
+  isGulshanNeighborhood,
+  isOutsideDhaNeighborhood,
+  conflictingPlacePhases,
   isDhaKarachiPhaseListing,
   releaseWrongSocietyPhase
 };

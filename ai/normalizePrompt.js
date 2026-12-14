@@ -42,8 +42,9 @@ RULES:
    property_type: PLOT, HOUSE, BUNGALOW, APARTMENT, FLAT, SHOP, COMMERCIAL, FARMHOUSE.
    property_sub_type: Single Storey, Double Storey, Triple Storey, Studio, 1 Bed, 2 Bed, 3 Bed, Penthouse, Lower Portion, Upper Portion, Residential Plot, Commercial Plot, Agricultural Land, Industrial Land, Office, Shop, Warehouse, Factory, Building.
 
-4. Location: area=major society/neighborhood; vicinity=phase, block, sector, street or sub-location. Normalize city and spelling variations (Krachi=Karachi, Cliftn=Clifton).
-   phase: integer 1-12, or null. Set it only when the message writes a phase (Phase 6, Ph-6, Phase VI, Defence V). A range such as "phase 5 to 7" uses the first number. Do not guess a phase from an area name such as Rahat or Badar.
+4. Location: area=major society/neighborhood; vicinity=block, sector, street or sub-location. Copy area and vicinity from this message only. Never invent a street, and never reuse a place from another message in the same batch. Normalize city and spelling variations (Krachi=Karachi, Cliftn=Clifton).
+   phase: integer 1-12, or null. When the message writes a phase (phase 2, Ph-2, Phase VI, Defence phase 2), set phase to that number. Do not leave phase null. A range such as "phase 5 to 7" uses the first number. Do not guess a phase from an area name such as Rahat or Badar.
+   P8, P-8, Pr 8, and Precinct 8 are Bahria Town precincts, not DHA Phase 8. For those, phase is null, area is "Bahria Town Karachi", and vicinity is "Precinct N". If the group name is Bahria or BTK and the message does not write DHA, Defence, or a phase number, the listing is Bahria Town and phase is null.
 
 5. Size: preserve original text in size; convert numeric quantity into size_value and unit into size_unit (Marla, Kanal, Sq. Ft., Sq. Yd., Sq. M.).
 
@@ -51,7 +52,7 @@ RULES:
 
 7. size_value and price_value must be single numbers or null, never arrays. property_type must be one value. intent must be a string, never null.
 
-8. MULTI-LISTINGS: Identify each distinct property offer separately (maximum 15). Never merge different properties, streets, sizes or prices.
+8. MULTI-LISTINGS: Identify each distinct property offer separately (maximum 15). Never merge different properties, streets, sizes or prices. A place name that is not written in that message must not be used.
 Each listing must contain:
 {
   "purpose": null,

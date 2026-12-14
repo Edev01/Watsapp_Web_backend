@@ -452,28 +452,28 @@ async function runLoop() {
   await ensureBatchWindow();
 
   while (!shuttingDown) {
+    if (!runLock) {
+      runLock = true;
+      stats.running = true;
+      try {
+        const result = await processUnnormalizedMessages({ intervalBatch: true });
+        stats.lastRun = new Date().toISOString();
+        stats.lastNormalized = result.successCount || 0;
+        stats.lastEmbedded = 0;
+        stats.totalNormalized += result.successCount || 0;
+        stats.lastError = null;
+        stats.currentUserId = null;
+      } catch (err) {
+        stats.lastError = err.message;
+        console.error('[pipeline] Interval batch failed:', err);
+      } finally {
+        stats.running = false;
+        runLock = false;
+      }
+    }
+    if (shuttingDown) break;
     console.info(`[pipeline] Waiting ${minutes} minutes before the next OpenAI call`);
     await waitInterval(normalizeIntervalMs());
-    if (shuttingDown) break;
-    if (runLock) continue;
-
-    runLock = true;
-    stats.running = true;
-    try {
-      const result = await processUnnormalizedMessages({ intervalBatch: true });
-      stats.lastRun = new Date().toISOString();
-      stats.lastNormalized = result.successCount || 0;
-      stats.lastEmbedded = 0;
-      stats.totalNormalized += result.successCount || 0;
-      stats.lastError = null;
-      stats.currentUserId = null;
-    } catch (err) {
-      stats.lastError = err.message;
-      console.error('[pipeline] Interval batch failed:', err);
-    } finally {
-      stats.running = false;
-      runLock = false;
-    }
   }
 
   console.info('[pipeline] Worker loop exited');

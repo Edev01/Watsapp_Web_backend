@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { extractMessage, extractMessages, buildRows, LLM_PROVIDERS, NORMALIZE_AI_BATCH } = require('../ai/extract/extractor');
+const { extractMessage, extractMessages, buildRows, validate, LLM_PROVIDERS, NORMALIZE_AI_BATCH } = require('../ai/extract/extractor');
 const { EXTRACTION_SCHEMA, toGeminiSchema } = require('../ai/extract/schema');
 
 const ctx = (text) => ({
@@ -69,6 +69,30 @@ test('city and location are saved exactly as the model returned them', () => {
   assert.equal(row.price_basis, 'PER_FLOOR');
 });
 
+test('listing fields beside the message id are saved as a listing', () => {
+  const text = 'STUDIO APARTMENT FOR RENT in Muslim Commercial Floor 2nd';
+  const [row] = buildRows(validate({
+    id: 194667,
+    area: 'Muslim Commercial',
+    city: 'Karachi',
+    purpose: 'RENT',
+    summary: 'Studio apartment for rent in Muslim Commercial',
+    size: 'N/A',
+    phase: null,
+    price: null
+  }), ctx(text));
+  assert.equal(row.is_property, true);
+  assert.equal(row.purpose, 'RENT');
+  assert.equal(row.area, 'Muslim Commercial');
+  const refused = buildRows(validate({
+    is_property_listing_or_inquiry: false,
+    area: 'Muslim Commercial',
+    purpose: 'RENT',
+    listings: []
+  }), ctx(text));
+  assert.equal(refused[0].is_property, false);
+});
+
 test('header-only listing makes no card; non-property gets one stub row', () => {
   const empty = buildRows({ is_property: true, listings: [{ listing_excerpt: 'DHA PHASE 8 KARACHI', kind: 'OFFER' }] }, ctx('DHA PHASE 8 KARACHI'));
   assert.equal(empty.length, 1);
@@ -102,6 +126,32 @@ test('phase 5 to 7 is kept for every phase in the range', () => {
   assert.equal(row.phase, 5);
   assert.equal(row.phase_max, 7);
   assert.ok(row.place_tags.includes('Phase 6'));
+});
+
+test('a written phase 2 is kept when the model leaves phase null', () => {
+  const text = '*1000 YARDS HOUSE SALE*\n*Defence 1000 yards old maintained bungalow phase 2 near baitus salam masjid 4 bedrooms*';
+  const [row] = buildRows({
+    is_property: true, listings: [{
+      kind: 'OFFER', purpose: 'SALE', property_type: 'HOUSE',
+      area: 'Defence', phase: null, size: '1000 YARDS',
+      summary: 'Defence 1000 yards bungalow near mosque'
+    }]
+  }, ctx(text));
+  assert.equal(row.phase, 2);
+  assert.equal(row.area, 'Defence');
+});
+
+test('Bahria P8 does not inherit a DHA phase from an invented street', () => {
+  const text = '*P8 Plot #540s Loop road with Allotment @99*';
+  const [row] = buildRows({
+    is_property: true, listings: [{
+      kind: 'OFFER', area: 'Zulfiqar Street 8', phase: null, size: 'Plot #540s',
+      summary: 'P8 Plot #540s Loop road with allotment'
+    }]
+  }, ctx(text));
+  assert.equal(row.phase, null);
+  assert.equal(row.area, 'Bahria Town Karachi');
+  assert.match(String(row.vicinity), /Precinct 8/);
 });
 
 test('A Market without a written phase is Phase 2', () => {
@@ -331,6 +381,24 @@ test('50 messages are one call and each result keeps its message id', async () =
   assert.equal(out.byId.get(1000).is_property, true);
   assert.equal(out.byId.get(1001).is_property, false);
   assert.equal(out.byId.get(1049).summary, 'msg 1049');
+});
+
+test('a batch reply that omits an id is missing and keeps the raw JSON', async () => {
+  const out = await extractMessages([
+    { id: 193065, message: '350 sq ft shop for sale in Bukhari Commercial lane 8' },
+    { id: 193066, message: 'hello' }
+  ], {
+    model: 'mock',
+    callModel: async () => ({
+      __batch: true,
+      responseText: '{"results":[{"id":193066,"summary":"hello"}]}',
+      parsed: { results: [{ id: 193066, summary: 'hello', is_property_listing_or_inquiry: false, listings: [], language: 'en' }] }
+    })
+  });
+  assert.deepEqual(out.missing, [193065]);
+  assert.equal(out.byId.get(193066).summary, 'hello');
+  assert.match(out.responseText, /193066/);
+  assert.equal(out.parsed.results[0].id, 193066);
 });
 
 test('a batch result map keyed by id still matches', async () => {

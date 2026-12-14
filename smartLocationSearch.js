@@ -4,7 +4,7 @@
  * (so "phase vi" never matches "phase viii").
  */
 
-const { assignTerritory, phasesContaining, areaOnlyPhases, murtazaPlacePhase, isDhaCityListing, isBahriaTownListing, isCliftonNeighborhood, isDhaKarachiPhaseListing, learnedPhasesFor } = require('./phaseTerritory');
+const { assignTerritory, phasesContaining, areaOnlyPhases, murtazaPlacePhase, isDhaCityListing, isBahriaTownListing, isCliftonNeighborhood, isGulshanNeighborhood, isOutsideDhaNeighborhood, conflictingPlacePhases, isDhaKarachiPhaseListing, learnedPhasesFor } = require('./phaseTerritory');
 
 const {
   correctLocalityTypos,
@@ -616,10 +616,12 @@ function phaseSearchKeeps(row, want, areas) {
   if (isDhaCityListing(row)) return false;
   if (isBahriaTownListing(row)) return false;
   if (isCliftonNeighborhood(row)) return false;
+  if (isGulshanNeighborhood(row) || isOutsideDhaNeighborhood(row)) return false;
   const learned = learnedPhasesFor(row);
   if (learned && learned.length === 0) return false;
 
   if (murtazaPlacePhase(row) === 8) return wanted === 8;
+  if (conflictingPlacePhases(row)) return false;
 
   const areaPhase = areaOnlyPhases(row);
   if (areaPhase.length === 1) return areaPhase[0] === wanted;
@@ -800,6 +802,26 @@ function societySearchKind(parsed) {
   return null;
 }
 
+/**
+ * An area search keeps that place. A different phase's place, the khayaban
+ * when the query names the commercial, and a non-DHA neighborhood stay out.
+ */
+function areaQueryKeeps(row, query) {
+  const q = String(query || '').trim();
+  if (q.length < 3) return true;
+  const qLow = q.toLowerCase();
+  if (isOutsideDhaNeighborhood(row) && !/\b(?:gulshan|pechs|dhoraji|gulistan|johar|civil|nagan|superhighway)\b/.test(qLow)) {
+    return false;
+  }
+  const qPhase = areaOnlyPhases({ is_property: true, area: q });
+  const rPhase = areaOnlyPhases(row);
+  if (qPhase.length === 1 && rPhase.length === 1 && qPhase[0] !== rPhase[0]) return false;
+  const rowText = `${row?.area || ''} ${row?.vicinity || ''}`;
+  if (/\bcommercial\b/i.test(q) && /\bkhayaban\b/i.test(rowText) && !/\bcommercial\b/i.test(rowText)) return false;
+  if (/\bkhayaban\b/i.test(q) && /\bcommercial\b/i.test(rowText) && !/\bkhayaban\b/i.test(rowText)) return false;
+  return true;
+}
+
 /** Keep a card in a society search. A DHA Karachi phase listing belongs in that phase. */
 function societySearchKeeps(row, kind) {
   if (!kind) return true;
@@ -830,5 +852,6 @@ module.exports = {
   isCliftonOnlyPlace,
   parseScrapedMessageId,
   societySearchKind,
-  societySearchKeeps
+  societySearchKeeps,
+  areaQueryKeeps
 };

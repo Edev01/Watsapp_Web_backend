@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { interpretDhaSearch, phaseSearchKeeps, parseScrapedMessageId } = require('../smartLocationSearch');
+const { interpretDhaSearch, phaseSearchKeeps, parseScrapedMessageId, areaQueryKeeps } = require('../smartLocationSearch');
 const { rememberPin, areaOnlyPhases } = require('../phaseTerritory');
 const { collectPhaseAreaNames, isPhaseAreaLabel, isPhaseAreaChip, phasePlaceCandidates, labelsFromConfirmed, searchTermsFromConfirmed, tagsFromGooglePlaces, specificAreaTerms, areaSpellingTerms, choosePlacesArea, chipBelongsToPhase } = require('../ai/googlePhaseMap');
 
@@ -8,6 +8,26 @@ test('bare dha is every DHA listing, not a phase', () => {
   assert.equal(interpretDhaSearch('dha').kind, 'dha-all');
   assert.equal(interpretDhaSearch('Defence').kind, 'dha-all');
   assert.equal(interpretDhaSearch('dha karachi').kind, 'dha-all');
+});
+
+test('an area search does not pull a different phase or the khayaban twin', () => {
+  const khayaban = { is_property: true, phase: 8, area: 'Khayaban-e-Khalid', vicinity: 'Phase 8' };
+  const commercial = { is_property: true, phase: 7, area: 'Khalid Commercial', vicinity: 'Phase 7 Extension' };
+  assert.equal(areaQueryKeeps(commercial, 'Khalid Commercial'), true);
+  assert.equal(areaQueryKeeps(khayaban, 'Khalid Commercial'), false);
+  assert.equal(areaQueryKeeps(commercial, 'Khayaban-e-Khalid'), false);
+  assert.equal(areaQueryKeeps({ is_property: true, phase: 5, area: 'PECHS', vicinity: 'Block 2' }, 'phase 5'), false);
+});
+
+test('Khalid Commercial stays in phase 7 and Gulshan-e-Iqbal stays out of phase 8', () => {
+  const commercial = { is_property: true, phase: 8, area: 'Khalid Commercial', vicinity: 'Phase 7 Extension' };
+  assert.equal(phaseSearchKeeps(commercial, 8, []), false);
+  assert.equal(phaseSearchKeeps(commercial, 7, []), true);
+  const gulshan = { is_property: true, phase: 8, area: 'Gulshan-e-Iqbal', vicinity: 'Blk 60ft road' };
+  assert.equal(phaseSearchKeeps(gulshan, 8, []), false);
+  assert.equal(chipBelongsToPhase('Khalid Commercial', 7), true);
+  assert.equal(chipBelongsToPhase('Khalid Commercial', 8), false);
+  assert.equal(chipBelongsToPhase('Gulshan-e-Iqbal', 8), false);
 });
 
 test('dha phase 6 stays phase 6 and is not split', () => {

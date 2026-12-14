@@ -13,7 +13,7 @@ const { listUsers, getUserDetail, usageSummary, parseUsageQuery } = require('./a
 const { filterAndSortProperties, PROPERTY_STATUSES, normalizePropertyStatus, isValidPropertyStatus, expandLocationQuery } = require('./propertyHelper');
 const { userMessageFingerprint, userMessageBodyFingerprint } = require('./contentFingerprint');
 const { setExtraLocalities, correctLocalityTypos, canonicalizePlaceText, normalizePlaceKey, isKhayabanFamilyToken } = require('./pakistanLocalities');
-const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, interpretDhaSearch, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr, societySearchKind, societySearchKeeps } = require('./smartLocationSearch');
+const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, interpretDhaSearch, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr, societySearchKind, societySearchKeeps, areaQueryKeeps } = require('./smartLocationSearch');
 const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea, googleLocationsForQuery, labelsFromConfirmed, chipBelongsToPhase } = require('./ai/googlePhaseMap');
 const { postgisReady } = require('./phaseTerritory');
 const {
@@ -96,6 +96,12 @@ app.use(express.json({ limit: '8mb' }));
 app.use(extractUserId);
 
 // Broadcast QR events ONLY to that portal user's room (no global steal across tenants)
+/** A data-image or oversized string freezes the portal QR renderer. Only the raw pairing text is stored. */
+function isPairingQr(url) {
+  const value = String(url || '').trim();
+  return Boolean(value) && !value.startsWith('data:') && value.length <= 2000;
+}
+
 function emitNewQr(userId, payload) {
   const uid = Number(userId);
   if (!uid) return;
@@ -198,9 +204,12 @@ async function getUserLinkSession(userId) {
     `SELECT s.id, s.user_id, s.status, s.whatsapp_jid, s.created_at, s.updated_at, u.email, u.name
      FROM whatsapp_link_sessions s
      LEFT JOIN users u ON u.id = s.user_id
-     WHERE s.user_id = $1 AND s.status IN ('waiting', 'linked')
-       AND s.updated_at > NOW() - INTERVAL '24 hours'
-     ORDER BY s.updated_at DESC
+     WHERE s.user_id = $1
+       AND (
+         s.status = 'linked'
+         OR (s.status = 'waiting' AND s.updated_at > NOW() - INTERVAL '24 hours')
+       )
+     ORDER BY CASE WHEN s.status = 'linked' THEN 0 ELSE 1 END, s.updated_at DESC
      LIMIT 1`,
     [id]
   );
@@ -228,7 +237,11 @@ async function resolveWhatsAppConnectionForUser(userId) {
       `SELECT id, user_id, status, whatsapp_jid, created_at, updated_at
        FROM whatsapp_link_sessions
        WHERE user_id = $1
-       ORDER BY updated_at DESC
+         AND (
+           status = 'linked'
+           OR (status = 'waiting' AND updated_at > NOW() - INTERVAL '24 hours')
+         )
+       ORDER BY CASE WHEN status = 'linked' THEN 0 ELSE 1 END, updated_at DESC
        LIMIT 1`,
       [id]
     ),
@@ -343,19 +356,32 @@ async function claimLinkSession(userId) {
     return null;
   }
 
-  // Multi-tenant: keep this user's existing waiting/linked claim; do not release other clients
+  // A saved login does not expire. Prefer it over a newer waiting row, which is
+  // what the QR page used to insert once the linked row was older than 24 hours.
+  // That waiting row hid a live session and the worker never emitted a new QR.
   const existing = await db.query(
     `SELECT id, user_id, status, whatsapp_jid, created_at, updated_at
      FROM whatsapp_link_sessions
-     WHERE user_id = $1 AND status IN ('waiting', 'linked')
-       AND updated_at > NOW() - INTERVAL '24 hours'
-     ORDER BY updated_at DESC
+     WHERE user_id = $1
+       AND (
+         status = 'linked'
+         OR (status = 'waiting' AND updated_at > NOW() - INTERVAL '24 hours')
+       )
+     ORDER BY CASE WHEN status = 'linked' THEN 0 ELSE 1 END, updated_at DESC
      LIMIT 1`,
     [id]
   );
 
   if (existing.rows[0]) {
     const row = existing.rows[0];
+    if (row.status === 'linked') {
+      await db.query(
+        `UPDATE whatsapp_link_sessions
+         SET status = 'released', updated_at = NOW()
+         WHERE user_id = $1 AND status = 'waiting'`,
+        [id]
+      );
+    }
     const ageMs = Date.now() - new Date(row.updated_at).getTime();
     // Portal polls /api/qr/latest every few seconds — don't write every time.
     if (!Number.isFinite(ageMs) || ageMs > 120000) {
@@ -640,6 +666,83 @@ app.get('/api/users/:id', authenticateToken, isAdmin, async (req, res) => {
   }
 });
 
+app.get('/api/normalize-failures', authenticateToken, async (req, res) => {
+  try {
+    const { listNormalizeFailuresForUser } = require('./ai/normalizeFailures');
+    const batches = await listNormalizeFailuresForUser(req.user.id, req.query.limit);
+    return sendResponse(res, 200, false, { batches }, 'Normalize failures retrieved');
+  } catch (err) {
+    console.error('User normalize failures error:', err);
+    return sendResponse(res, 500, true, null, err.message || 'Server error');
+  }
+});
+
+app.post('/api/normalize-failures/:id/assign', authenticateToken, async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id) return sendResponse(res, 400, true, null, 'Valid id is required');
+  try {
+    const { applyBatchAssignments } = require('./ai/normalizeFailures');
+    const batch = await applyBatchAssignments(id, req.body?.assignments, { userId: req.user.id });
+    if (!batch) return sendResponse(res, 404, true, null, 'Batch not found');
+    return sendResponse(res, 200, false, { batch }, 'Message ids saved on this batch');
+  } catch (err) {
+    console.error('User assign normalize failure error:', err);
+    return sendResponse(res, err.statusCode || 500, true, null, err.message || 'Server error');
+  }
+});
+
+app.get('/api/normalize-failures/:id', authenticateToken, async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id) return sendResponse(res, 404, true, null, 'Batch not found');
+  try {
+    const { getNormalizeFailureForUser } = require('./ai/normalizeFailures');
+    const batch = await getNormalizeFailureForUser(id, req.user.id);
+    if (!batch) return sendResponse(res, 404, true, null, 'Batch not found');
+    return sendResponse(res, 200, false, { batch }, 'Normalize failure retrieved');
+  } catch (err) {
+    console.error('User normalize failure error:', err);
+    return sendResponse(res, 500, true, null, err.message || 'Server error');
+  }
+});
+
+app.get('/api/admin/normalize-failures', authenticateToken, isAdmin, async (req, res) => {
+  try {
+    const { listNormalizeFailures } = require('./ai/normalizeFailures');
+    const batches = await listNormalizeFailures(req.query.limit);
+    return sendResponse(res, 200, false, { batches }, 'Normalize failures retrieved');
+  } catch (err) {
+    console.error('Normalize failures error:', err);
+    return sendResponse(res, 500, true, null, err.message || 'Server error');
+  }
+});
+
+app.post('/api/admin/normalize-failures/:id/assign', authenticateToken, isAdmin, async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id) return sendResponse(res, 400, true, null, 'Valid id is required');
+  try {
+    const { applyBatchAssignments } = require('./ai/normalizeFailures');
+    const batch = await applyBatchAssignments(id, req.body?.assignments);
+    return sendResponse(res, 200, false, { batch }, 'Message ids saved on this batch');
+  } catch (err) {
+    console.error('Assign normalize failure error:', err);
+    return sendResponse(res, err.statusCode || 500, true, null, err.message || 'Server error');
+  }
+});
+
+app.get('/api/admin/normalize-failures/:id', authenticateToken, isAdmin, async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id) return sendResponse(res, 400, true, null, 'Valid id is required');
+  try {
+    const { getNormalizeFailure } = require('./ai/normalizeFailures');
+    const batch = await getNormalizeFailure(id);
+    if (!batch) return sendResponse(res, 404, true, null, 'Batch not found');
+    return sendResponse(res, 200, false, { batch }, 'Normalize failure retrieved');
+  } catch (err) {
+    console.error('Normalize failure error:', err);
+    return sendResponse(res, 500, true, null, err.message || 'Server error');
+  }
+});
+
 // 2d. Admin: OpenAI API hits for a month (optional userId), plus history
 app.get('/api/admin/usage', authenticateToken, isAdmin, async (req, res) => {
   try {
@@ -657,6 +760,31 @@ app.get('/api/admin/usage', authenticateToken, isAdmin, async (req, res) => {
     return sendResponse(res, 200, false, usage, 'Usage retrieved');
   } catch (err) {
     console.error('Admin usage error:', err);
+    return sendResponse(res, 500, true, null, err.message || 'Server error');
+  }
+});
+
+app.get('/api/admin/message-monitor', authenticateToken, isAdmin, async (req, res) => {
+  try {
+    const { listMessages } = require('./messageMonitor');
+    const data = await listMessages(db, req.query);
+    return sendResponse(res, 200, false, data, 'Message monitor retrieved');
+  } catch (err) {
+    console.error('Message monitor error:', err);
+    return sendResponse(res, 500, true, null, err.message || 'Server error');
+  }
+});
+
+app.get('/api/admin/message-monitor/:id', authenticateToken, isAdmin, async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id) return sendResponse(res, 400, true, null, 'Valid message id is required');
+  try {
+    const { getMessage } = require('./messageMonitor');
+    const data = await getMessage(db, id);
+    if (!data) return sendResponse(res, 404, true, null, 'Message not found');
+    return sendResponse(res, 200, false, data, 'Message lifecycle retrieved');
+  } catch (err) {
+    console.error('Message monitor detail error:', err);
     return sendResponse(res, 500, true, null, err.message || 'Server error');
   }
 });
@@ -971,8 +1099,8 @@ app.post('/api/qr', async (req, res) => {
   const { url, source, pageUrl } = req.body;
   const userId = (await resolveQrUserId(req)) || 1;
 
-  if (!url) {
-    return sendResponse(res, 400, true, null, 'URL is required');
+  if (!isPairingQr(url)) {
+    return sendResponse(res, 400, true, null, 'QR payload must be the raw pairing string');
   }
 
   try {
@@ -1370,7 +1498,7 @@ app.get('/api/qr/latest', async (req, res) => {
       [resolvedUserId]
     );
 
-    if (result.rows.length === 0) {
+    if (result.rows.length === 0 || !isPairingQr(result.rows[0].url)) {
       return sendResponse(res, 404, true, {
         linked: false,
         status: link?.status || 'waiting',
@@ -2877,6 +3005,7 @@ function googlePlaceSql(parsed, params) {
     sql += ` AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M'`;
     sql += ` AND ${placeLine} !~* '\\mdck\\M'`;
     sql += ` AND NOT (${placeLine} ~* '\\m(bahria[[:space:]]+town|btk|precincts?)\\M')`;
+    sql += ` AND ${placeLine} !~* 'gulshan[[:space:]-]*e?[[:space:]-]*(iqbal|johar)|\\m(pechs|dhoraji|gulistan|johar|nagan|superhighway)\\M|civil[[:space:]]+lines|bahria[[:space:]]+heights?'`;
     return { sql, parsed };
   }
   const areaClause = likeOr(placeLine, parsed.googlePhaseAreas || [], params);
@@ -2907,7 +3036,8 @@ function phaseAreaSql(parsed, searchable, params) {
       ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND ${placeLine} !~* '\\m(dha|d\\.h\\.a|defence|defense)\\M')` +
       ` AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M'` +
       ` AND ${placeLine} !~* '\\mdck\\M'` +
-      ` AND NOT (${placeLine} ~* '\\m(bahria[[:space:]]+town|btk|precincts?)\\M')`,
+      ` AND NOT (${placeLine} ~* '\\m(bahria[[:space:]]+town|btk|precincts?)\\M')` +
+      ` AND ${placeLine} !~* 'gulshan[[:space:]-]*e?[[:space:]-]*(iqbal|johar)|\\m(pechs|dhoraji|gulistan|johar|nagan|superhighway)\\M|civil[[:space:]]+lines|bahria[[:space:]]+heights?'`,
     parsed
   };
 }
@@ -3465,6 +3595,11 @@ function narrowSearchRows(rows, parsedLocation, regionClass, filters) {
   if (parsedLocation && parsedLocation.streetNumber != null) {
     const wantStreet = parsedLocation.streetNumber;
     next = next.filter((r) => textHasStreet(streetMatchText(r), wantStreet));
+  }
+
+  if (parsedLocation && parsedLocation.phaseNumber == null) {
+    const query = parsedLocation.rawQuery || (filters && filters.location) || '';
+    next = next.filter((row) => areaQueryKeeps(row, query));
   }
 
   return next;

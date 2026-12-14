@@ -23,6 +23,7 @@ const {
   countHitsForMessage,
   maxHitsPerMessage
 } = require('./openaiHitCounter');
+const { attachMissingIds } = require('../failureMatch');
 
 let userListingFingerprint = null;
 let normalizePkMobile = (p) => p || null;
@@ -156,7 +157,8 @@ async function callOpenAiCompatible({
   label,
   messageId = null,
   userId = null,
-  batch = false
+  batch = false,
+  keepText = false
 }) {
   if (!apiKey) throw new Error(`${label}: API key not set`);
   const base = String(baseUrl || '').replace(/\/$/, '');
@@ -178,17 +180,22 @@ async function callOpenAiCompatible({
     : 'Return one JSON object only (no markdown). Schema:\n' + JSON.stringify(EXTRACTION_SCHEMA);
   const batchTokens = Number(process.env.NORMALIZE_BATCH_OUTPUT_TOKENS);
   const maxTokens = batch ? (Number.isFinite(batchTokens) && batchTokens > 0 ? batchTokens : 65536) : 8192;
-  // Prefer params that work on current OpenAI models; one request only (no retry storm).
+  // gpt-5 uses the newer token field. gpt-4o-mini rejects a 65k cap, so it gets max_tokens.
+  const newer = /^gpt-(5|6)/i.test(model);
   const body = {
     model,
-    max_completion_tokens: maxTokens,
     messages: [
       { role: 'system', content: `${system}\n\n${schemaNote}` },
       { role: 'user', content: user }
     ],
     response_format: { type: 'json_object' }
   };
-  if (batch && /^gpt-5/i.test(model)) body.reasoning_effort = 'minimal';
+  if (newer) {
+    body.max_completion_tokens = maxTokens;
+    if (batch && /^gpt-5/i.test(model)) body.reasoning_effort = 'minimal';
+  } else {
+    body.max_tokens = Math.min(maxTokens, 16384);
+  }
   const res = await fetch(`${base}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -207,11 +214,25 @@ async function callOpenAiCompatible({
   if (res.ok) {
     const data = await res.json();
     const text = data.choices?.[0]?.message?.content;
-    if (!text) throw new Error(`${label}: empty response`);
-    return parseJsonFromLlm(text);
+    if (!text) {
+      const err = new Error(`${label}: empty response`);
+      err.responseText = '';
+      throw err;
+    }
+    let parsed;
+    try {
+      parsed = parseJsonFromLlm(text);
+    } catch (err) {
+      err.responseText = text;
+      throw err;
+    }
+    if (keepText) return { __batch: true, parsed, responseText: text };
+    return parsed;
   }
   const errBody = await res.text();
-  throw new Error(`${label} ${res.status}: ${errBody.slice(0, 200)}`);
+  const err = new Error(`${label} ${res.status}: ${errBody.slice(0, 200)}`);
+  err.responseText = errBody.slice(0, 200000);
+  throw err;
 }
 
 /** Together.ai (OpenAI-compatible). Uses LLM_BASE_URL + LLM_API_KEY from .env. */
@@ -227,7 +248,7 @@ async function callTogether({ system, user, model }) {
 }
 
 /** OpenAI official API. Uses OPENAI_API_KEY (+ optional OPENAI_BASE_URL). */
-async function callOpenAI({ system, user, model, messageId = null, userId = null, batch = false }) {
+async function callOpenAI({ system, user, model, messageId = null, userId = null, batch = false, keepText = false }) {
   return callOpenAiCompatible({
     system,
     user,
@@ -237,13 +258,14 @@ async function callOpenAI({ system, user, model, messageId = null, userId = null
       (process.env.EXTRACT_MODEL && !/^gemini|^qwen/i.test(process.env.EXTRACT_MODEL)
         ? process.env.EXTRACT_MODEL
         : null) ||
-      'gpt-5-nano',
+      'gpt-4o-mini',
     apiKey: process.env.OPENAI_API_KEY,
     baseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
     label: 'openai',
     messageId,
     userId,
-    batch
+    batch,
+    keepText
   });
 }
 
@@ -259,21 +281,30 @@ function callForProvider(provider) {
 function resolveModelName(provider) {
   const p = String(provider || process.env.EXTRACT_PROVIDER || 'openai').toLowerCase();
   if (p !== 'openai' && p !== 'test') {
-    return process.env.OPENAI_MODEL || 'gpt-5-nano';
+    return process.env.OPENAI_MODEL || 'gpt-4o-mini';
   }
   const explicit = process.env.EXTRACT_MODEL || '';
   if (explicit && /^gpt-/i.test(explicit)) return explicit;
-  return process.env.OPENAI_MODEL || 'gpt-5-nano';
+  return process.env.OPENAI_MODEL || 'gpt-4o-mini';
 }
 
 /* -------------------------------------------------------------- extraction */
 
+function hasTopLevelListing(out) {
+  if (!out || typeof out !== 'object') return false;
+  if (out.purpose === 'SALE' || out.purpose === 'RENT') return true;
+  return Boolean(out.area || out.vicinity || out.size || out.price || out.property_type || out.phase != null);
+}
+
 function validate(out) {
   if (!out || typeof out !== 'object') throw new Error('extraction: not an object');
   const listings = Array.isArray(out.listings) ? out.listings.filter((l) => l && typeof l === 'object') : [];
-  const isProperty = out.is_property_listing_or_inquiry != null
+  // A missing flag with area/purpose/size on the object is still a listing.
+  // The model often puts those fields next to id instead of inside listings.
+  const explicit = out.is_property_listing_or_inquiry != null
     ? Boolean(out.is_property_listing_or_inquiry)
-    : Boolean(out.is_property);
+    : (out.is_property != null ? Boolean(out.is_property) : null);
+  const isProperty = explicit == null ? hasTopLevelListing(out) : explicit;
   return {
     is_property: isProperty,
     language: out.language || null,
@@ -385,22 +416,35 @@ async function extractMessages(msgs, opts = {}) {
   const items = list.map((m) => ({
     id: m.id,
     sender: m.sender,
+    chatName: m.chat_name || m.chatName || '',
     text: cleanText(m.message).slice(0, 12000)
   }));
   const user = buildBatchUserMessage(items);
   const model = opts.model || resolveModelName('openai');
   const call = opts.callModel || ((args) => callOpenAI(args));
-  const raw = await call({
+  const called = await call({
     system: SYSTEM_PROMPT,
     user,
     model,
     batch: true,
+    keepText: true,
     userId: list[0].user_id != null ? list[0].user_id : list[0].userId,
     messageIds: list.map((m) => m.id)
   });
-  const byId = resultsById(raw);
+  const wrapped = called && called.__batch === true;
+  const payload = wrapped ? called.parsed : called;
+  const responseText = wrapped ? called.responseText : null;
+  const stamped = attachMissingIds(items, payload);
+  const byId = resultsById(stamped);
   const missing = list.map((m) => Number(m.id)).filter((id) => !byId.has(id));
-  return { byId, model, provider: opts.callModel ? 'test' : 'openai', missing };
+  return {
+    byId,
+    model,
+    provider: opts.callModel ? 'test' : 'openai',
+    missing,
+    parsed: stamped,
+    responseText
+  };
 }
 
 /* ------------------------------------------------------------- row builder */
@@ -472,6 +516,21 @@ function phaseRangeFromText(text) {
   if (!first || !last || first > 20 || last > 20) return null;
   if (first > last) [first, last] = [last, first];
   return { phase: first, phaseMax: last };
+}
+
+const PLACE_FILLER = new Set([
+  'street', 'road', 'lane', 'plot', 'phase', 'yards', 'yard', 'commercial', 'defence', 'defense',
+  'dha', 'karachi', 'block', 'house', 'sale', 'rent', 'with', 'near', 'main', 'west', 'east',
+  'north', 'south', 'town', 'avenue'
+]);
+
+/** A named place is usable only when that name is in this message. DHA/Defence alone may stay. */
+function placeGroundedInMessage(field, message) {
+  const { fold } = require('../../phaseTerritory');
+  const distinctive = fold(field).split(' ').filter((word) => word.length >= 4 && !PLACE_FILLER.has(word));
+  if (!distinctive.length) return true;
+  const hay = fold(message);
+  return distinctive.every((word) => hay.includes(word));
 }
 
 function knownPlacePhase(text) {
@@ -557,17 +616,22 @@ function buildRows(extraction, ctx) {
   listings.forEach((l, idx) => {
     const purpose = l.purpose === 'SALE' || l.purpose === 'RENT' ? l.purpose : null;
     const city = textOrNull(l.city);
-    const area = textOrNull(l.area);
-    const vicinity = textOrNull(l.vicinity);
-    const locationText = textOrNull(l.location_text);
-    const streetText = textOrNull(l.street_text);
+    let area = textOrNull(l.area);
+    let vicinity = textOrNull(l.vicinity);
+    let locationText = textOrNull(l.location_text);
+    let streetText = textOrNull(l.street_text);
     const excerpt = textOrNull(l.listing_excerpt);
+    // A place the model invented, or copied from another message in the batch, cannot set a phase.
+    if (area && !placeGroundedInMessage(area, messageText)) area = null;
+    if (vicinity && !placeGroundedInMessage(vicinity, messageText)) vicinity = null;
+    if (locationText && !placeGroundedInMessage(locationText, messageText)) locationText = null;
+    if (streetText && !placeGroundedInMessage(streetText, messageText)) streetText = null;
     const range = phaseRangeFromText(`${excerpt || ''} ${textOrNull(l.vicinity) || ''} ${textOrNull(l.summary) || ''}`);
     let phase = phaseOrNull(l.phase) || (listings.length === 1 ? phaseOrNull(extraction.phase) : null) || (range && range.phase) || null;
     let phaseMax = phaseOrNull(l.phase_max) || (range && range.phaseMax) || null;
     if (phaseMax && phase && phaseMax < phase) [phase, phaseMax] = [phaseMax, phase];
     if (phaseMax && phase && phaseMax === phase) phaseMax = null;
-    const known = knownPlacePhase(`${excerpt || ''} ${textOrNull(l.area) || ''} ${textOrNull(l.vicinity) || ''} ${textOrNull(l.location_text) || ''}`);
+    const known = knownPlacePhase(`${excerpt || ''} ${area || ''} ${vicinity || ''} ${locationText || ''}`);
     if (phase == null && known) phase = known;
     const murtazaPhase = require('../../phaseTerritory').murtazaPlacePhase({
       area, vicinity, location_text: locationText, street_text: streetText, listing_excerpt: excerpt
@@ -613,12 +677,16 @@ function buildRows(extraction, ctx) {
     }
     const rawTags = tagsFromLlm(l.place_tags);
     const hasCore = Boolean(
-      l.property_type || sizeValue != null || priceValue != null
+      l.property_type || sizeValue != null || textOrNull(l.size) || priceValue != null
       || area || vicinity || locationText || streetText || rawTags
     );
     if (phase == null && hasCore) {
-      const parsedPhase = parsePhase([vicinity, area, excerpt, textOrNull(l.summary)].filter(Boolean).join(' '));
+      const parsedPhase = parsePhase([vicinity, area, excerpt, textOrNull(l.summary), listings.length === 1 ? messageText : ''].filter(Boolean).join(' '));
       if (parsedPhase.phase) phase = parsedPhase.phase;
+      if (phase == null && listings.length === 1) {
+        const written = require('../../phaseTerritory').statedPhasesIn(messageText);
+        if (written.length === 1) phase = written[0];
+      }
     }
     const placeTags = withPhaseTags(rawTags, phase, phaseMax);
     const requirement = looksLikeRequirement(l.kind, excerpt);
@@ -687,6 +755,15 @@ function buildRows(extraction, ctx) {
       })
     };
     applyBtkListing(row, `${excerpt || ''} ${ctx.messageText || ''}`);
+    const bahriaGroup = /\b(?:bahria|\bbtk\b)/i.test(String(ctx.chatName || ''));
+    const writtenInMessage = require('../../phaseTerritory').statedPhasesIn(messageText);
+    const alreadyPrecinct = /\bprecinct\b/i.test(String(row.vicinity || ''));
+    if (bahriaGroup && !writtenInMessage.length && !alreadyPrecinct && !/\b(?:dha|d\.h\.a|defence|defense)\b/i.test(messageText)) {
+      const areaKey = require('../../phaseTerritory').fold(row.area);
+      if (!areaKey || /^(dha|defence|defense|karachi)$/.test(areaKey)) row.area = 'Bahria Town Karachi';
+      row.phase = null;
+      row.phase_max = null;
+    }
     row.content_fingerprint = userListingFingerprint
       ? userListingFingerprint(ctx.userId == null ? 1 : Number(ctx.userId), {
           listing_excerpt: row.listing_excerpt,
@@ -725,6 +802,7 @@ function buildRows(extraction, ctx) {
 module.exports = {
   extractMessage,
   extractMessages,
+  validate,
   NORMALIZE_AI_BATCH,
   buildRows,
   looksLikeRequirement,

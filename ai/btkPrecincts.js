@@ -6,6 +6,7 @@ const DATA = require('../data/btkKarachiPrecincts.json');
 
 const PRECINCT_WORD = /\b(?:precincts?|precints?)\s*[-:]?\s*(\d{1,2}[A-Za-z]?)\b/gi;
 const P_CODE = /(?:^|[^A-Za-z])P[\.\-\s]?(\d{1,2}[A-Za-z]?)\b/gi;
+const PR_CODE = /\bpr[\.\-\s]*(\d{1,2}[a-z]?)\b/gi;
 const NOT_BTK =
   /\b(?:bahria\s+(?:rwp|rawalpindi|lahore|islamabad|enclave|heights)|khayaban[\s-]*e[\s-]*bahria)\b/i;
 
@@ -74,7 +75,7 @@ function parsePrecincts(text) {
     out.push(code);
   };
   const src = String(text || '');
-  for (const re of [PRECINCT_WORD, P_CODE]) {
+  for (const re of [PRECINCT_WORD, P_CODE, PR_CODE]) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(src))) push(m[1]);
@@ -158,6 +159,11 @@ function applyBtkListing(row, messageText = '', opts = {}) {
   ].join(' ');
   if (NOT_BTK.test(blob) && !/\b(?:btk|bahria town karachi)\b/i.test(blob)) return row;
 
+  // A Clifton listing stays Clifton. "Bahria Town" in a footer of other
+  // societies is not this property.
+  const own = [row.area, row.vicinity, row.location_text, row.street_text, row.listing_excerpt].join(' ');
+  if (/\bclifton\b/i.test(own) && !isBtkKarachiText(own) && !parsePrecincts(own).length) return row;
+
   const excerpt = String(row.listing_excerpt || '').trim();
   let codes = parsePrecincts(excerpt);
   if (!codes.length && Array.isArray(opts.precincts) && opts.precincts.length) {
@@ -165,6 +171,12 @@ function applyBtkListing(row, messageText = '', opts = {}) {
   }
   if (!codes.length && !excerpt) {
     codes = parsePrecincts(`${row.vicinity || ''} ${row.location_text || ''}`);
+  }
+  // The model often omits the excerpt. P8 / Pr 8 in the WhatsApp text is still a precinct.
+  const dhaPhaseWritten = /\b(?:dha|d\.h\.a|defence|defense)\b/i.test(messageText)
+    && /\b(?:phase|ph)\s*-?\s*\d/i.test(messageText);
+  if (!codes.length && !excerpt && messageText && !dhaPhaseWritten) {
+    codes = parsePrecincts(messageText);
   }
   const btk = isBtkKarachiText(blob) || codes.some((c) => CUTTING_BY_PRECINCT.has(c) || c === DATA.apartmentPrecinct || c === DATA.farmhousePrecinct);
   if (!btk) return row;

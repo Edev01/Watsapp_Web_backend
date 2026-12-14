@@ -1286,6 +1286,8 @@ function homePhaseForPlace(name) {
     if (/\bkhayaban\b/.test(key)) return 7;
     return 6;
   }
+  if (/\bgulshan\b/.test(key)) return null;
+  if (/\bkhalid\b/.test(key) && /\bcommercial\b/.test(key)) return 7;
   const homes = new Set();
   for (const [stem, phase] of Object.entries(PLACE_HOME_PHASE)) {
     if (new RegExp(`\\b${stem}\\b`).test(key)) homes.add(phase);

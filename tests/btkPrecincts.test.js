@@ -9,6 +9,23 @@ const {
   inferredYardages,
 } = require('../ai/btkPrecincts');
 
+test('Pr 8 is a precinct code', () => {
+  assert.deepEqual(parsePrecincts('Pr 8 1585 with allotment'), ['8']);
+});
+
+test('P8 in the message is Bahria even when the model invented a DHA street', () => {
+  const row = applyBtkListing({
+    is_property: true,
+    area: 'Zulfiqar Street 8',
+    phase: 8,
+    phase_marks: [8],
+    listing_excerpt: null
+  }, 'P8 Plot #540s Loop road with Allotment @99');
+  assert.equal(row.phase, null);
+  assert.equal(row.area, 'Bahria Town Karachi');
+  assert.match(String(row.vicinity), /Precinct 8/);
+});
+
 test('P10a / precinct 10A / P-10A are the same precinct', () => {
   assert.deepEqual(parsePrecincts('P10a villa'), ['10A']);
   assert.deepEqual(parsePrecincts('precinct 10A'), ['10A']);
@@ -107,6 +124,20 @@ test('P4 is not DHA phase 4', () => {
   assert.equal(row.area, 'Bahria Town Karachi');
   assert.ok(row.place_tags.includes('P4'));
   assert.ok(!row.place_tags.some((t) => /^phase 4$/i.test(t)));
+});
+
+test('a Clifton listing is not tagged BTK from a footer mention', () => {
+  const row = applyBtkListing({
+    is_property: true,
+    property_type: 'COMMERCIAL',
+    area: 'Clifton',
+    place_tags: [],
+    society_key: null,
+  }, 'Commercial bungalow Clifton Block 9\nAlso available: Clifton • DHA • PECHS • Bahria Town • DHA City');
+  assert.equal(row.area, 'Clifton');
+  assert.equal(row.society_key, null);
+  assert.ok(!row.place_tags.includes('BTK'));
+  assert.ok(!row.place_tags.includes('Bahria Town Karachi'));
 });
 
 test('Bahria Rwp and Khayaban-e-Bahria are not BTK', () => {

@@ -18,6 +18,14 @@ function isProfileBusyError(err) {
   return /already running|userDataDir|SingletonLock|browser is already running/i.test(msg);
 }
 
+function isBrowserTimeout(err) {
+  const msg = String(err?.message || err || '');
+  return /timed out|protocolTimeout|Navigation timeout|Page\.navigate/i.test(msg);
+}
+
+const QR_GIVE_UP_MS = 15 * 60 * 1000;
+const QR_HOLD_MS = 5 * 60 * 1000;
+
 function parseProxy(proxyUrl) {
   if (!proxyUrl) return null;
   try {
@@ -53,6 +61,9 @@ class WebSession {
     this._lastProbeAt = null;
     this._startedAt = 0;
     this._lastQrAt = 0;
+    this._qrBeganAt = 0;
+    this._navFails = 0;
+    this._holdUntil = 0;
     this._stallTimer = null;
   }
 
@@ -114,6 +125,8 @@ class WebSession {
 
     const puppeteerOpts = {
       headless: true,
+      protocolTimeout: 300000,
+      timeout: 180000,
       args: puppeteerArgs
     };
     if (config.puppeteerExecutablePath) {
@@ -133,13 +146,26 @@ class WebSession {
 
     client.on('qr', async (qr) => {
       if (!isCurrent()) return;
-      this._lastQrAt = Date.now();
+      const now = Date.now();
+      this._lastQrAt = now;
+      if (!this._qrBeganAt) this._qrBeganAt = now;
+      // An unscanned code refreshes forever and keeps a Chrome alive. That load
+      // makes the next user's page.navigate time out, so no QR ever appears.
+      if (now - this._qrBeganAt > QR_GIVE_UP_MS) {
+        log.warn({ userId: this.userId }, 'QR sat unscanned — closing this browser');
+        this._holdUntil = now + QR_HOLD_MS;
+        this.stop().catch(() => {});
+        return;
+      }
+      const pairing = String(qr || '');
+      if (!pairing || pairing.startsWith('data:') || pairing.length > 2000) {
+        log.error({ userId: this.userId, qrLen: pairing.length }, 'refusing QR payload that is not a pairing string');
+        return;
+      }
       try {
         await this.ensureProxyAuth(proxy);
-        // Post the raw pairing string (same as Baileys). The portal renders it with
-        // QRCodeSVG — a data:image URL here freezes/crashes the browser.
-        await backend.postQr(this.userId, qr);
-        log.info({ userId: this.userId, qrLen: String(qr || '').length }, 'QR posted — scan Linked Devices (WhatsApp Web)');
+        await backend.postQr(this.userId, pairing);
+        log.info({ userId: this.userId, qrLen: pairing.length }, 'QR posted — scan Linked Devices (WhatsApp Web)');
       } catch (err) {
         log.error({ userId: this.userId, err: err.message }, 'postQr failed');
       }
@@ -182,6 +208,12 @@ class WebSession {
       this.ready = false;
       log.error({ userId: this.userId, msg }, 'auth_failure');
       this.reportHealth().catch(() => {});
+      if (this._stopping || this._restarting) return;
+      // The saved login is dead. Wipe it and ask for a new code, otherwise the
+      // portal stays on "linked" and never shows a QR.
+      this.wipeAuth();
+      backend.resetClaimToWaiting(this.userId).catch(() => {});
+      this.scheduleRestart();
     });
 
     client.on('disconnected', (reason) => {
@@ -192,6 +224,10 @@ class WebSession {
       log.warn({ userId: this.userId, reason }, 'disconnected');
       this.reportHealth().catch(() => {});
       if (this._stopping || this._restarting) return;
+      if (/LOGOUT|UNPAIRED|Max qrcode/i.test(String(reason || ''))) {
+        this.wipeAuth();
+        backend.resetClaimToWaiting(this.userId).catch(() => {});
+      }
       this.scheduleRestart();
     });
 
@@ -272,14 +308,16 @@ class WebSession {
     }
   }
 
-  scheduleRestart() {
+  scheduleRestart(delayMs = 5000) {
     if (this._restartTimer || this._restarting || this._stopping) return;
+    if (this._holdUntil > Date.now()) return;
+    const delay = Math.max(1000, Number(delayMs) || 5000);
     this._restartTimer = setTimeout(() => {
       this._restartTimer = null;
       this.restart().catch((err) =>
         log.error({ userId: this.userId, err: err.message }, 'restart failed')
       );
-    }, 5000);
+    }, delay);
   }
 
   /**
@@ -364,6 +402,7 @@ class WebSession {
     this._stopping = false;
     this._proxyAuthDone = false;
     this.ready = false;
+    this._qrBeganAt = 0;
     const client = this.buildClient();
     this.client = client;
     this._startedAt = Date.now();
@@ -374,7 +413,7 @@ class WebSession {
       if (this.client === client) {
         this.client = null;
         await this.destroyClient(client);
-        if (isProfileBusyError(err)) this.releaseStuckBrowser();
+        if (isProfileBusyError(err) || isBrowserTimeout(err)) this.releaseStuckBrowser();
       }
       throw err;
     }
@@ -385,6 +424,8 @@ class WebSession {
   }
 
   async forceFreshQr() {
+    this._holdUntil = 0;
+    this._navFails = 0;
     await this.stop();
     this.wipeAuth();
     try {
@@ -411,13 +452,30 @@ class WebSession {
     let failed = false;
     try {
       await this.start();
+      this._navFails = 0;
     } catch (err) {
       failed = true;
       log.error({ userId: this.userId, err: err.message }, 'restart failed');
+      if (isBrowserTimeout(err)) {
+        this._navFails += 1;
+        this.releaseStuckBrowser();
+        if (this._navFails === 3) {
+          log.warn({ userId: this.userId }, 'page timed out three times — wiping saved login so a QR can show');
+          this.wipeAuth();
+        }
+        if (this._navFails >= 6) {
+          this._holdUntil = Date.now() + 10 * 60 * 1000;
+          failed = false;
+          log.error({ userId: this.userId }, 'page keeps timing out — pausing this session for 10 minutes');
+        }
+      }
     } finally {
       this._restarting = false;
     }
-    if (failed) this.scheduleRestart();
+    if (failed) {
+      const delay = Math.min(5 * 60 * 1000, 15000 * (2 ** Math.min(this._navFails, 5)));
+      this.scheduleRestart(delay);
+    }
   }
 
   async refreshMonitored() {

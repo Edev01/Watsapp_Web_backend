@@ -236,6 +236,20 @@ async function runMigrationSteps(client) {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
     `CREATE INDEX IF NOT EXISTS idx_normalize_jobs_status ON normalize_jobs (status)`,
+    `CREATE TABLE IF NOT EXISTS normalize_fail_batches (
+      id SERIAL PRIMARY KEY,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      model TEXT,
+      attempt SMALLINT,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      message_ids INTEGER[] NOT NULL DEFAULT '{}',
+      missing_ids INTEGER[] NOT NULL DEFAULT '{}',
+      messages JSONB NOT NULL DEFAULT '[]',
+      response_json JSONB,
+      response_text TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_normalize_fail_batches_created ON normalize_fail_batches (created_at DESC)`,
     `CREATE TABLE IF NOT EXISTS complaints (
       id SERIAL PRIMARY KEY,
       user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
