@@ -2945,21 +2945,6 @@ function googlePlaceSql(parsed, params) {
     const otherIdx = params.length;
     params.push('(^|[^a-z0-9])(phase|pahse|phse|fase|ph)[[:space:]-]*[0-9]{1,2}[[:space:]]*(to|and|-|/)[[:space:]]*((phase|pahse|phse|fase|ph)[[:space:]-]*)?[0-9]{1,2}([^a-z0-9]|$)');
     const rangeIdx = params.length;
-    let inside = '';
-    if (postgisReady()) {
-      inside = ` OR (
-        n.phase IS NULL
-        AND cardinality(COALESCE(n.phase_marks, '{}')) = 0
-        AND NOT (${placeLine} ~* $${reIdx})
-        AND NOT (${placeLine} ~* $${otherIdx})
-        AND NOT (${placeLine} ~* $${rangeIdx})
-        AND n.geo_lat IS NOT NULL AND n.geo_lng IS NOT NULL AND EXISTS (
-          SELECT 1 FROM phase_boundaries b
-          WHERE b.phase_number = $${phaseIdx}
-            AND ST_Covers(b.boundary, ST_SetSRID(ST_MakePoint(n.geo_lng, n.geo_lat), 4326))
-        )
-      )`;
-    }
     const noPhaseWords =
       `NOT (${placeLine} ~* $${reIdx}) AND NOT (${placeLine} ~* $${otherIdx}) AND NOT (${placeLine} ~* $${rangeIdx})`;
     let sql = ` AND (
@@ -2998,10 +2983,21 @@ function googlePlaceSql(parsed, params) {
         AND cardinality(COALESCE(n.phase_marks, '{}')) = 1
         AND $${phaseIdx} = ANY(n.phase_marks)
       )
-      ${inside}
     )`;
     sql += ` AND ${placeLine} !~* 'defen[cs]e\\s+view'`;
-    sql += ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND ${placeLine} !~* '\\m(dha|d\\.h\\.a|defence|defense)\\M')`;
+    sql += ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND NOT (${placeLine} ~* $${reIdx}))`;
+    sql += ` AND ${placeLine} !~* '\\m(zamzama|seaview|tanzeem|gizri|darakshan|darakhshan|florida)\\M'`;
+    sql += ` AND ${placeLine} !~* 'sea[[:space:]]+view|bath[[:space:]]+island|boat[[:space:]]+basin'`;
+    sql += ` AND ${placeLine} !~* '\\msector[[:space:]]*[0-9]'`;
+    if (want !== 8) {
+      sql += ` AND ${placeLine} !~* '\\m(emaar|oceanfront)\\M' AND ${placeLine} !~* 'creek[[:space:]]+vista'`;
+    }
+    const hint = String(parsed.areaHint || '').trim().toLowerCase();
+    for (const word of hint.split(/\s+/)) {
+      if (word.length < 4) continue;
+      params.push(`%${word}%`);
+      sql += ` AND ${placeLine} ILIKE $${params.length}`;
+    }
     sql += ` AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M'`;
     sql += ` AND ${placeLine} !~* '\\mdck\\M'`;
     sql += ` AND NOT (${placeLine} ~* '\\m(bahria[[:space:]]+town|btk|precincts?)\\M')`;
@@ -3136,6 +3132,7 @@ async function buildPropertySearchWhere(filters, userId) {
     }
     parsedLocation = parseSmartLocationQuery(location);
     parsedLocation.phaseNumber = phaseSearch ? intent.phaseNumber : null;
+    parsedLocation.areaHint = phaseSearch ? String(intent.area || '').trim() : '';
     parsedLocation.mustGroups = [];
     parsedLocation.placeOnlyGroups = [];
     parsedLocation.searchRegexes = [];
@@ -3793,9 +3790,7 @@ const runPropertySearch = async (req) => {
       const wantPhase = Number(parsedLocation.phaseNumber);
       const nameRows = (chipRows.length ? chipRows : properties).filter((row) => {
         if (parsedLocation.regionMode !== 'phase' || !wantPhase) return true;
-        const phase = row.phase == null || row.phase === '' ? null : Number(row.phase);
-        const max = row.phase_max == null || row.phase_max === '' ? phase : Number(row.phase_max);
-        return phase === wantPhase && max === phase;
+        return phaseSearchKeeps(row, wantPhase, []);
       });
       for (const row of nameRows) {
         const tags = Array.isArray(row.place_tags) ? row.place_tags : [];

@@ -255,7 +255,7 @@ test('gemini schema matches the normalizer prompt', () => {
   assert.equal(l.property_sub_type.type, 'STRING');
   assert.ok(l.size_unit.enum.includes('Marla'));
   assert.ok(!l.purpose.enum.includes(null));
-  assert.equal(g.properties.listings.maxItems, '15');
+  assert.equal(g.properties.listings.maxItems, '40');
   assert.ok(g.properties.category.enum.includes('SALES'));
   assert.equal(g.properties.phase.type, 'INTEGER');
   assert.equal(g.properties.phase.nullable, true);
@@ -274,6 +274,8 @@ test('extractMessage sends the normalizer prompt', async () => {
   });
   assert.match(system, /is_property_listing_or_inquiry/);
   assert.match(system, /Never BUY/);
+  assert.match(system, /exactly one item/);
+  assert.match(system, /one listings item for every offer/);
 });
 
 test('new prompt JSON is stored as a listing row', async () => {
@@ -417,4 +419,112 @@ test('a batch result map keyed by id still matches', async () => {
   assert.equal(out.byId.get(7).summary, 'plot');
   assert.equal(out.byId.get(8).summary, 'flat');
   assert.deepEqual(out.missing, []);
+});
+
+test('a single model listing stays one card even when the message has several blocks', () => {
+  const text = [
+    '*Appartment for sale*',
+    '3 bed Big Bukhari',
+    'DHA Phase 6',
+    '',
+    '*Office for rent*',
+    '2nd floor'
+  ].join('\n');
+  const rows = buildRows({
+    is_property: true,
+    listings: [{
+      listing_excerpt: '3 bed Big Bukhari DHA Phase 6',
+      summary: 'Apartment for sale in Bukhari',
+      property_type: 'APARTMENT',
+      purpose: 'SALE',
+      area: 'Bukhari',
+      phase: 6
+    }]
+  }, ctx(text));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].purpose, 'SALE');
+  assert.equal(rows[0].area, 'Bukhari');
+  assert.equal(rows[0].phase, 6);
+});
+
+test('one ad with a blank line stays one card', () => {
+  const text = '*500 YARDS BUNGALOW FOR RENT*\n\nPHASE 6\nDEMAND 4.50 LAC';
+  const rows = buildRows({
+    is_property: true,
+    listings: [{
+      listing_excerpt: text,
+      summary: '500 yard bungalow for rent in phase 6',
+      property_type: 'BUNGALOW',
+      purpose: 'RENT',
+      phase: 6,
+      price: '4.50 LAC',
+      price_value: 450000
+    }]
+  }, ctx(text));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].phase, 6);
+  assert.equal(rows[0].price_value, 450000);
+});
+
+test('each listing OpenAI returns for one message is saved as its own card', async () => {
+  const text = '*Bungalows Rent*\nPhase 6\n500 yards\n\n*Bungalows Sale*\nPhase 8\n500 yards';
+  const listings = [
+    {
+      listing_excerpt: 'Phase 6 500 yards Rent 4.5 Lacs',
+      summary: 'Bungalow for rent in phase 6',
+      purpose: 'RENT',
+      property_type: 'BUNGALOW',
+      phase: 6,
+      price: '4.5 Lacs',
+      price_value: 450000
+    },
+    {
+      listing_excerpt: 'Phase 8 500 yards Demand 23 Cr',
+      summary: 'Bungalow for sale in phase 8',
+      purpose: 'SALE',
+      property_type: 'BUNGALOW',
+      phase: 8,
+      price: '23 Cr',
+      price_value: 230000000
+    }
+  ];
+  const out = await extractMessage({ id: 200513, message: text, sender: 'a' }, {
+    model: 'mock',
+    callModel: async () => ({
+      is_property_listing_or_inquiry: true,
+      language: 'en',
+      listings
+    })
+  });
+  assert.equal(out.extraction.listings.length, 2);
+  const rows = buildRows(out.extraction, ctx(text));
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].purpose, 'RENT');
+  assert.equal(rows[0].phase, 6);
+  assert.equal(rows[1].purpose, 'SALE');
+  assert.equal(rows[1].phase, 8);
+  assert.equal(new Set(rows.map((row) => row.content_fingerprint)).size, 2);
+});
+
+test('more than 15 listings in the model reply are all saved', async () => {
+  const listings = [];
+  for (let n = 1; n <= 16; n += 1) {
+    listings.push({
+      listing_excerpt: `Phase 6 Street ${n} ${100 + n} yards Demand ${n} Cr`,
+      summary: `Bungalow ${n} for sale`,
+      purpose: 'SALE',
+      property_type: 'BUNGALOW',
+      phase: 6,
+      price: `${n} Cr`,
+      price_value: n * 10000000
+    });
+  }
+  const out = await extractMessage({ id: 9, message: 'broadcast', sender: 'a' }, {
+    model: 'mock',
+    callModel: async () => ({ is_property_listing_or_inquiry: true, listings, language: 'en' })
+  });
+  assert.equal(out.extraction.listings.length, 16);
+  const rows = buildRows(out.extraction, ctx('broadcast'));
+  assert.equal(rows.length, 16);
+  assert.ok(rows.every((row) => row.purpose === 'SALE' && row.property_type === 'BUNGALOW'));
 });

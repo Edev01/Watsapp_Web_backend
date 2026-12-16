@@ -59,6 +59,12 @@ const PLACES = [
   { stem: 'saba', numbers: [5], pinKey: '5' },
   { stem: 'khadda', numbers: [5], pinKey: '5' },
   { stem: 'stadium', numbers: [5], pinKey: '5' },
+  { stem: 'beach avenue', numbers: [8], pinKey: '8' },
+  { stem: 'beach street', numbers: [8], pinKey: '8' },
+  { stem: 'emaar', numbers: [8], pinKey: '8' },
+  { stem: 'oceanfront', numbers: [8], pinKey: '8' },
+  { stem: 'creek vista', numbers: [8], pinKey: '8' },
+  { stem: 'coastal', numbers: [8], pinKey: '8' },
   { stem: 'rahat', numbers: [6], pinKey: '6' },
   { stem: 'bukhari', numbers: [6], pinKey: '6' },
   { stem: 'nishat', numbers: [6], pinKey: '6' },
@@ -106,10 +112,19 @@ function fold(value) {
     .trim()
     .replace(/\b(toheed|touheed|tuheed)\b/g, 'tauheed')
     .replace(/\b(bader|badr)\b/g, 'badar')
+    .replace(/\b(?:panasula|panansula|paninsula|penisula|peninsulla)\b/g, 'peninsula')
+    .replace(/\bsahlil\b/g, 'sahil')
+    .replace(/\bbeech\s+avenue\b/g, 'beach avenue')
+    .replace(/\b(?:khadda|khada)\s+market\b/g, 'khadda')
+    .replace(/\bstadium\s+comm(?:ercial)?\b/g, 'khadda')
+    .replace(/\b(?:delton|dalton)(?:\s+commercial)?\b/g, 'khadda')
     .replace(/\bkhada\b/g, 'khadda')
     .replace(/\b(sehar|sahar)\b/g, 'seher')
-    .replace(/\bbokhari\b/g, 'bukhari')
-    .replace(/\b(itihad|ittehaad)\b/g, 'ittehad')
+    .replace(/\b(bukahri|bokari|bokhari|bokhari)\b/g, 'bukhari')
+    .replace(/\b(itthad|ittihad|itihad|ittehaad)\b/g, 'ittehad')
+    .replace(/\bittehad\s+com\b/g, 'ittehad commercial')
+    .replace(/\bsaher\b/g, 'seher')
+    .replace(/\b(ayobia|ayoubi)\b/g, 'ayubia')
     .replace(/\b(zulfqar|zuliqar)\b/g, 'zulfiqar')
     .replace(/\b(ayoubia|ayyubia)\b/g, 'ayubia')
     .replace(/\b(?:khyaban|khybn|khaybn|khayabn|khayban|khyabn|khayaben|khy)\b/g, 'khayaban')
@@ -521,6 +536,30 @@ function learnedPhasesFor(row) {
   return null;
 }
 
+function namedPlace(row) {
+  for (const field of fieldsOf(row)) {
+    const place = placeFromKey(fold(stripPhaseWords(field)));
+    if (place && place.numbers.length === 1) return place;
+  }
+  return null;
+}
+
+/** DHA / Defence / a phase number, with no other area name. */
+function isGenericDefenceLabel(row) {
+  const fields = [row?.area, row?.vicinity, row?.location_text, row?.street_text]
+    .map((part) => String(part || '').trim())
+    .filter(Boolean);
+  if (!fields.length) return true;
+  return fields.every((field) => {
+    const key = fold(stripPhaseWords(field));
+    if (!key) return true;
+    if (isScrap(key)) return true;
+    if (/^(dha|defence|defense|defance)( karachi)?$/.test(key)) return true;
+    if (/^(karachi|plot|plots|house|flat|apartment|phase)$/.test(key)) return true;
+    return false;
+  });
+}
+
 function areaOnlyPhases(row) {
   let shared = null;
   for (const field of fieldsOf(row)) {
@@ -528,6 +567,12 @@ function areaOnlyPhases(row) {
     if (!place) continue;
     if (place.numbers.length === 1) return place.numbers.slice();
     shared = place;
+  }
+  if (!shared && row?.listing_excerpt) {
+    const place = placeFromKey(fold(stripPhaseWords(row.listing_excerpt)));
+    if (place && place.numbers.length === 1 && ['beach avenue', 'peninsula', 'khadda'].includes(place.stem)) {
+      return place.numbers.slice();
+    }
   }
   if (!shared) {
     const learned = learnedPhasesFor(row);
@@ -545,23 +590,64 @@ function societyText(row) {
     .join(' ');
 }
 
-/** DHA City Karachi, not a Defence phase. */
+/** DHA City Karachi, not a Defence phase. A sector code is a City sector even if a phase number was copied onto it. */
 function isDhaCityListing(row) {
-  return /\b(?:dha\s*city|\bdck\b)\b/i.test(societyText(row));
+  const text = societyText(row);
+  if (/\b(?:dha\s*city|\bdck\b)\b/i.test(text)) return true;
+  if (/\bsector\s*\d{1,2}\s*[a-z]?\b/i.test(text)) return true;
+  return false;
 }
 
-/** Bahria Town Karachi or a precinct. Khayaban-e-Bahria in DHA is not this. */
+/** Bahria Town Karachi, a precinct, or a numbered apartment tower. Khayaban-e-Bahria in DHA is not this. */
 function isBahriaTownListing(row) {
   const text = societyText(row);
   if (/\b(?:bahria\s+town|\bbtk\b|precincts?|bahria\s+heights?)\b/i.test(text)) return true;
-  return /\bphase\s*(?:9|1\d)[a-z]\b/i.test(text);
+  if (/\bphase\s*(?:9|1\d)[a-z]\b/i.test(text)) return true;
+  const towerText = [row?.area, row?.vicinity, row?.location_text, row?.street_text, String(row?.listing_excerpt || '').slice(0, 180)]
+    .filter(Boolean)
+    .join(' ');
+  if (!/\btower\s*\d{1,2}\b/i.test(towerText)) return false;
+  if (statedPhasesIn(towerText).some((n) => n >= 1 && n <= 8)) return false;
+  const placeFields = [row?.area, row?.vicinity, row?.location_text, row?.street_text].filter(Boolean).join(' ');
+  if (placeFromKey(fold(stripPhaseWords(placeFields)))) return false;
+  return true;
+}
+
+/**
+ * The one phase written on the place line.
+ * Murtaza stays phase 8. A place name does not replace this.
+ * Null when the line names several phases or none.
+ */
+function writtenPhase(row) {
+  if (murtazaPlacePhase(row) === 8) return 8;
+  const placeLine = [row?.area, row?.vicinity, row?.location_text, row?.street_text].filter(Boolean).join(' ');
+  if (/\b(?:phase|pahse|phse|fase|ph)[\s-]*\d{1,2}\s*(?:to|and|-|\/)\s*(?:(?:phase|pahse|phse|fase|ph)[\s-]*)?\d{1,2}\b/i.test(placeLine)) {
+    return null;
+  }
+  const found = [];
+  const fields = [row?.area, row?.vicinity, row?.location_text, row?.street_text];
+  for (const field of fields) {
+    for (const n of statedPhasesIn(field)) {
+      if (!found.includes(n)) found.push(n);
+    }
+  }
+  if (!found.length) {
+    for (const n of statedPhasesIn(row?.listing_excerpt)) {
+      if (!found.includes(n)) found.push(n);
+    }
+  }
+  const blob = fold([row?.area, row?.vicinity, row?.location_text].filter(Boolean).join(' '));
+  if (/\bdha\s+(?:viii|8)\b/.test(blob) && !found.includes(8)) found.push(8);
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Karachi neighborhoods that are not a Defence phase. */
 function isOutsideDhaNeighborhood(row) {
   const text = societyText(row);
   if (isGulshanNeighborhood(row)) return true;
-  if (/\b(?:pechs|dhoraji|gulistan|civil\s+lines|nagan|superhighway)\b/i.test(text)) return true;
+  if (/\b(?:pechs|dhoraji|gulistan|civil\s+lines|nagan|superhighway|zamzama|seaview|tanzeem|gizri|darakh?shan|florida)\b/i.test(text)) return true;
+  if (/\bsea\s*view\b/i.test(text) || /\bbath\s+island\b/i.test(text) || /\bboat\s+basin\b/i.test(text)) return true;
+  if (/\bkhayaban(?:\s*-?\s*e)?\s*(?:faisal|hafiz|momin)\b/i.test(text)) return true;
   if (/\bjohar\b/i.test(text)) {
     const dhaPhase = /\b(?:dha|defence|defense)\b/i.test(text) && statedPhasesIn(text).some((n) => n >= 1 && n <= 8);
     if (!dhaPhase) return true;
@@ -590,12 +676,12 @@ function conflictingPlacePhases(row) {
   return phases.size > 2;
 }
 
-/** Clifton blocks, boat basin, and Seaview. A DHA phase that mentions Clifton is not this. */
+/** Clifton blocks, boat basin, and Seaview. A DHA phase written on the same place line is not this. */
 function isCliftonNeighborhood(row) {
-  const text = societyText(row);
-  if (!/\bclifton\b/i.test(text)) return false;
-  if (/\b(?:dha|d\.h\.a|defence|defense)\b/i.test(text)) return false;
-  if (statedPhasesIn(text).length) return false;
+  const place = [row?.area, row?.vicinity, row?.location_text, row?.street_text].filter(Boolean).join(' ');
+  if (!/\bclifton\b/i.test(place)) return false;
+  if (placeFromKey(fold(stripPhaseWords(place)))) return false;
+  if (/\b(?:dha|defence|defense)\b/i.test(place) && statedPhasesIn(place).some((n) => n >= 1 && n <= 8)) return false;
   return true;
 }
 
@@ -673,6 +759,26 @@ function applyKnownAreaPhase(row) {
   }
   if (isDhaCityListing(row) || isBahriaTownListing(row) || isCliftonNeighborhood(row) || isOutsideDhaNeighborhood(row)) {
     return releaseWrongSocietyPhase(row);
+  }
+  if (murtazaPlacePhase(row) === 8) {
+    const current = row.phase == null || row.phase === '' ? null : Number(row.phase);
+    if (current === 8 && Array.isArray(row.phase_marks) && row.phase_marks.length === 1 && Number(row.phase_marks[0]) === 8) return false;
+    row.phase = 8;
+    row.phase_max = 8;
+    row.phase_marks = [8];
+    return true;
+  }
+  const written = writtenPhase(row);
+  if (written) {
+    const current = row.phase == null || row.phase === '' ? null : Number(row.phase);
+    const marks = Array.isArray(row.phase_marks) ? row.phase_marks.map(Number) : [];
+    const maxOk = row.phase_max == null || row.phase_max === '' || Number(row.phase_max) === written;
+    const marksOk = !marks.length || (marks.length === 1 && marks[0] === written);
+    if (current === written && maxOk && marksOk) return false;
+    row.phase = written;
+    row.phase_max = written;
+    row.phase_marks = [written];
+    return true;
   }
   const learned = learnedPhasesFor(row);
   if (learned && learned.length === 0) {
@@ -858,7 +964,10 @@ module.exports = {
   resolveMultiPhaseRows,
   messageHasPlaceOrPhase,
   areaOnlyPhases,
+  namedPlace,
+  isGenericDefenceLabel,
   applyKnownAreaPhase,
+  writtenPhase,
   phaseFromEarlierListings,
   learnedPhasesFor,
   rememberPin,

@@ -52,7 +52,10 @@ RULES:
 
 7. size_value and price_value must be single numbers or null, never arrays. property_type must be one value. intent must be a string, never null.
 
-8. MULTI-LISTINGS: Identify each distinct property offer separately (maximum 15). Never merge different properties, streets, sizes or prices. A place name that is not written in that message must not be used.
+8. MULTI-LISTINGS: listings is the inventory list for this one message.
+   One property: listings has exactly one item. Save that item. Do not split a single ad into extra items.
+   Several properties in one message, separated by blank lines or under a heading such as Bungalows Rent, Bungalows Sale, Portions, Apartments Rent, or Apartments Sale: return one listings item for every offer. The heading's type and SALE or RENT apply to each block under it until the next heading. Never merge different properties, streets, sizes, or prices. Do not stop after the first offer. Maximum 40.
+   A place name that is not written in that message must not be used.
 Each listing must contain:
 {
   "purpose": null,

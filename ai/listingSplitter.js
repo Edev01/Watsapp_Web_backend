@@ -1,10 +1,28 @@
 /**
  * Heuristic split of agent broadcast WhatsApp messages into separate property offers.
- * Used before LLM normalize so each offer becomes its own listing row.
+ * The live normalizer uses this only to choose a one-message OpenAI call.
+ * Inventory cards are the listings array OpenAI returns, not these slices.
  */
 
 const OFFER_HINT =
-  /(?:\b(?:yard|yrd|yards|sq\.?\s*yd|sqyd|marla|kanal|plot|street|st\b|road|rd\b|phase|precinct|demand|dem\b|lac|lacs|lakh|for sale|for rent|bungalow|banglow|house|flat|apartment|shop|commercial|residential|villa|allotment|series|ser\b|block)\b|(?:^|[^A-Za-z])P[\.\-\s]?\d{1,2}[A-Za-z]?\b|\b\d{2,5}\s*s\b)/i;
+  /(?:\b(?:yard|yrd|yards|sq\.?\s*yd|sqyd|sq\.?\s*ft|sqft|marla|kanal|plot|street|st\b|road|rd\b|phase|precinct|demand|dem\b|lac|lacs|lakh|crore|for sale|for rent|bungalow|banglow|house|flat|apartment|appartment|shop|commercial|residential|villa|allotment|series|ser\b|block|lane\d*)\b|(?:^|[^A-Za-z])P[\.\-\s]?\d{1,2}[A-Za-z]?\b|\b\d{2,5}\s*s\b)/i;
+
+// A broadcast can list more than the model's 15-card cap. 40 is only a guard
+// against one pasted essay becoming hundreds of cards.
+const MAX_OFFERS = 40;
+
+const SECTION_HEADER =
+  /^\s*\*{0,2}\s*(bungalows?|banglows?|houses?|villas?|portions?|apartments?|appartments?|flats?|plots?|offices?|shops?)\s*(?:for\s+)?(rent|sale)?\s*\*{0,2}\s*$/i;
+
+const SIZE_PHRASE =
+  /\b\d+(?:\.\d+)?\s*(?:sq\.?\s*)?(?:yards?|yrds?|yrdd?|marlas?|kanals?|sq\.?\s*ft|sqft)\b/i;
+
+const PRICE_WORD = 'arab|crores?|cror|kror|kro|crs?|cr|lakhs?|lacs?|lac|lkhs?';
+const DEMAND_WORD = 'demands?|demnd|dmnd|dmd|dem|price|asking|rent';
+const PRICE_PHRASE = new RegExp(
+  `\\b(?:${DEMAND_WORD})\\s*[:\\-]?\\s*\\d+(?:\\.\\d+)?\\s*(?:${PRICE_WORD})\\b|\\b\\d+(?:\\.\\d+)?\\s*(?:${PRICE_WORD})\\b`,
+  'i'
+);
 
 const SIZE_START =
   /(?:^|\n)\s*\*??\s*(?:\d+\s*\+\s*)?\d+(?:\.\d+)?\s*(?:yard|yrd|yards|sq\.?\s*yd|marla|kanal|sq\.?\s*ft)\b/gi;
@@ -44,15 +62,116 @@ function looksLikeOffer(chunk) {
   return true;
 }
 
-/**
- * @param {string} rawText
- * @returns {string[]} one or more offer text slices (max 15)
- */
-function splitPropertyOffers(rawText) {
-  const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
-  if (!text) return [];
+function matchSectionHeader(line) {
+  const m = String(line || '').trim().match(SECTION_HEADER);
+  if (!m) return null;
+  return {
+    property_type: typeFromWord(m[1]),
+    purpose: m[2] ? (m[2].toLowerCase() === 'rent' ? 'RENT' : 'SALE') : null
+  };
+}
 
-  // Prefer the candidate that yields the most offer-like chunks.
+function typeFromWord(word) {
+  const w = String(word || '').toLowerCase();
+  if (/^apart|^flat|^appartment/.test(w)) return 'APARTMENT';
+  if (/^office|^shop/.test(w)) return 'COMMERCIAL';
+  if (/^plot/.test(w)) return 'PLOT';
+  if (/^portion/.test(w)) return 'PORTION';
+  if (/^house/.test(w)) return 'HOUSE';
+  if (/^bungalow|^banglow|^villa/.test(w)) return 'BUNGALOW';
+  return null;
+}
+
+function typeFromText(text) {
+  const t = String(text || '');
+  if (/\b(?:appartments?|apartments?|flats?)\b/i.test(t)) return 'APARTMENT';
+  if (/\boffices?\b/i.test(t)) return 'COMMERCIAL';
+  if (/\bplots?\b/i.test(t)) return 'PLOT';
+  if (/\bportions?\b/i.test(t)) return 'PORTION';
+  if (/\bhouses?\b/i.test(t)) return 'HOUSE';
+  if (/\b(?:bungalows?|banglows?|villas?)\b/i.test(t)) return 'BUNGALOW';
+  return null;
+}
+
+function purposeFromText(text) {
+  const t = String(text || '');
+  const rentAt = t.search(/\brent\b/i);
+  const saleAt = t.search(/\b(?:for\s+sale|demand|sale)\b/i);
+  if (rentAt >= 0 && saleAt < 0) return 'RENT';
+  if (saleAt >= 0 && rentAt < 0) return 'SALE';
+  if (rentAt >= 0 && saleAt >= 0) return saleAt > rentAt ? 'SALE' : 'RENT';
+  return null;
+}
+
+function blockHasSize(text) {
+  return SIZE_PHRASE.test(String(text || ''));
+}
+
+function blockHasPrice(text) {
+  return PRICE_PHRASE.test(String(text || ''));
+}
+
+function statedPricePhrase(text) {
+  const m = String(text || '').match(PRICE_PHRASE);
+  return m ? m[0] : null;
+}
+
+/** Agent sign-off: phones, no size and no price. Not an inventory. */
+function isAgentFooter(chunk) {
+  const t = String(chunk || '');
+  const phones = t.match(/(?:\+?92[\s\-.]*)?0?3(?:[\s\-.]*\d){9}/g) || [];
+  if (!phones.length) return false;
+  if (blockHasSize(t) || blockHasPrice(t)) return false;
+  if (/\b(?:phase|demand|rent|sale|bed(?:room)?s?)\b/i.test(t)) return false;
+  return true;
+}
+
+/**
+ * Walk blank-line blocks in order. A line that is only "*Bungalows Rent*"
+ * or "*Portions*" sets the type and purpose for the offers under it.
+ */
+function annotateParts(parts) {
+  let section = { purpose: null, property_type: null };
+  let sawHeader = false;
+  const offers = [];
+  for (const part of parts) {
+    if (!part || isAgentFooter(part)) continue;
+    const lines = String(part).split('\n');
+    const header = matchSectionHeader(lines[0]);
+    const rest = lines.slice(1).join('\n').trim();
+    if (header) {
+      sawHeader = true;
+      section = header;
+      if (!rest) continue;
+    }
+    const underSection = Boolean(section.property_type) && (blockHasSize(part) || blockHasPrice(part) || /\d/.test(part));
+    if (!looksLikeOffer(part) && !(underSection && part.length >= 20)) continue;
+    offers.push({
+      text: part,
+      purpose: purposeFromText(part) || section.purpose || null,
+      property_type: typeFromText(part) || section.property_type || null
+    });
+  }
+  return { offers, sawHeader };
+}
+
+function blockHasListMarker(text) {
+  return /\(\d{1,2}\)/.test(String(text || ''));
+}
+
+function isSeparateInventory(info) {
+  const offers = info.offers || [];
+  if (offers.length < 2) return false;
+  const complete = offers.filter((o) => blockHasSize(o.text) && blockHasPrice(o.text)).length;
+  if (complete >= 2) return true;
+  const numbered = offers.filter((o) => blockHasSize(o.text) && blockHasListMarker(o.text)).length;
+  if (numbered >= 2) return true;
+  const headed = offers.filter((o) => /^\s*\*[^*\n]{3,80}\*/.test(o.text)).length;
+  if (headed >= 2) return true;
+  return Boolean(info.sawHeader && offers.length >= 2);
+}
+
+function looseParts(text) {
   const pickBest = (current, candidate) => {
     if (!candidate || candidate.length < 2) return current;
     const curOffers = current.filter(looksLikeOffer).length;
@@ -62,13 +181,11 @@ function splitPropertyOffers(rawText) {
     return current;
   };
 
-  // 1) Split on blank lines first (common in agent broadcasts)
   let parts = text
     .split(/\n\s*\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
 
-  // 1b) Bullet offers with 👉 / P-codes (BTK multi-inventory broadcasts)
   parts = pickBest(
     parts,
     text
@@ -77,8 +194,6 @@ function splitPropertyOffers(rawText) {
       .filter(Boolean)
   );
 
-  // 1c) Markdown *location headers* used in BTK broadcasts:
-  //     *Ali Block Near masjid* / *P16 1100s Clear plot*
   parts = pickBest(
     parts,
     text
@@ -87,7 +202,6 @@ function splitPropertyOffers(rawText) {
       .filter(Boolean)
   );
 
-  // 2) If still one block, split before size markers (100 yard / 100+100 yard)
   if (parts.length < 2) {
     const idxs = [];
     let m;
@@ -105,24 +219,57 @@ function splitPropertyOffers(rawText) {
       }
     }
   }
+  return parts;
+}
 
-  // 3) Keep offer-like chunks; drop tiny brand-only headers when other offers exist
-  let offers = parts.filter(looksLikeOffer);
+/**
+ * One object per inventory in a broadcast. A single ad stays one object,
+ * even when a blank line separates the title from the price.
+ * @param {string} rawText
+ * @returns {{text:string, purpose:string|null, property_type:string|null}[]}
+ */
+function splitBroadcastOffers(rawText) {
+  const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
 
-  // If filtering wiped everything, fall back to whole message
-  if (!offers.length) return [text];
+  const blankParts = text.split(/\n\s*\n+/).map((p) => p.trim()).filter(Boolean);
+  const blank = annotateParts(blankParts);
+  if (isSeparateInventory(blank)) return blank.offers.slice(0, MAX_OFFERS);
 
-  // If we only got the whole thing as one offer, return single
-  if (offers.length === 1 && offers[0].length > text.length * 0.85) {
-    return [text];
-  }
+  const loose = annotateParts(looseParts(text).filter((p) => !isAgentFooter(p)));
+  if (isSeparateInventory(loose)) return loose.offers.slice(0, MAX_OFFERS);
 
-  return offers.slice(0, 15);
+  return [{
+    text,
+    purpose: purposeFromText(text),
+    property_type: typeFromText(text)
+  }];
+}
+
+/**
+ * @param {string} rawText
+ * @returns {string[]} one slice per inventory, or the whole message when it is one ad
+ */
+function splitPropertyOffers(rawText) {
+  const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
+  const annotated = splitBroadcastOffers(text);
+  if (annotated.length < 2) return [text];
+  return annotated.map((offer) => offer.text);
+}
+
+/** True when the raw message has several offers, so it needs its own OpenAI call. */
+function messageNeedsOwnExtract(rawText) {
+  return splitBroadcastOffers(rawText).length >= 2;
 }
 
 module.exports = {
   splitPropertyOffers,
+  splitBroadcastOffers,
+  messageNeedsOwnExtract,
   extractSharedContacts,
   looksLikeOffer,
-  normalizePkMobile
+  normalizePkMobile,
+  statedPricePhrase,
+  MAX_OFFERS
 };

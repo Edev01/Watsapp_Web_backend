@@ -13,7 +13,8 @@ const {
   toGeminiSchema,
   buildUserMessage,
   buildBatchUserMessage,
-  NORMALIZE_AI_BATCH
+  NORMALIZE_AI_BATCH,
+  LISTING_MAX
 } = require('./schema');
 const { cleanText, parsePrice, parsePhase, detectBasis, SQFT_PER } = require('./parsers');
 const { looksLikeRequirement } = require('./listingKind');
@@ -308,7 +309,7 @@ function validate(out) {
   return {
     is_property: isProperty,
     language: out.language || null,
-    listings: listings.slice(0, 15),
+    listings: listings.slice(0, LISTING_MAX),
     summary: typeof out.summary === 'string' ? out.summary : '',
     category: out.category || null,
     intent: typeof out.intent === 'string' ? out.intent : '',
@@ -612,7 +613,6 @@ function buildRows(extraction, ctx) {
       listing_excerpt: null
     }];
   }
-
   listings.forEach((l, idx) => {
     const purpose = l.purpose === 'SALE' || l.purpose === 'RENT' ? l.purpose : null;
     const city = textOrNull(l.city);

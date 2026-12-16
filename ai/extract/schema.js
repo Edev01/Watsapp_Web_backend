@@ -9,6 +9,7 @@
 const { SYSTEM_PROMPT } = require('../normalizePrompt');
 
 const EXTRACT_VERSION = 2;
+const LISTING_MAX = 40;
 
 const PROPERTY_TYPES = ['PLOT', 'HOUSE', 'BUNGALOW', 'APARTMENT', 'FLAT', 'SHOP', 'COMMERCIAL', 'FARMHOUSE'];
 const PROPERTY_SUB_TYPES = [
@@ -67,7 +68,7 @@ const EXTRACTION_SCHEMA = {
     price: nullable('string'),
     price_value: nullable('number'),
     contact_number: nullable('string'),
-    listings: { type: 'array', items: LISTING_SCHEMA, maxItems: 15 },
+    listings: { type: 'array', items: LISTING_SCHEMA, maxItems: LISTING_MAX },
     entities: {
       type: 'object',
       properties: {
@@ -158,6 +159,7 @@ module.exports = {
   PRICE_BASES,
   CATEGORIES,
   SENTIMENTS,
+  LISTING_MAX,
   SYSTEM_PROMPT,
   EXTRACTION_SCHEMA,
   toGeminiSchema,

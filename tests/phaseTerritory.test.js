@@ -162,3 +162,40 @@ test('phase 7 extension places sit in the extension ring and search as phase 7',
   assert.deepEqual(tariq.phases, [7]);
   assert.equal(pointInKey(tariq.lng, tariq.lat, '7e'), true);
 });
+
+test('a written phase beats Ittehad, Shahbaz, and Saba', () => {
+  const ittehad = { is_property: true, phase: 6, area: 'DHA Phase 7', vicinity: 'Main Ittehad opposite Bilal Masjid' };
+  assert.equal(applyKnownAreaPhase(ittehad), true);
+  assert.equal(ittehad.phase, 7);
+  const shahbaz = { is_property: true, phase: 6, area: 'Phase 7', vicinity: 'Main Shahbaz' };
+  assert.equal(applyKnownAreaPhase(shahbaz), true);
+  assert.equal(shahbaz.phase, 7);
+  const saba = { is_property: true, phase: 5, area: 'DHA Phase VIII', vicinity: 'Saba Avenue' };
+  assert.equal(applyKnownAreaPhase(saba), true);
+  assert.equal(saba.phase, 8);
+  const five = { is_property: true, phase: 6, area: 'Phase 5', vicinity: '' };
+  assert.equal(applyKnownAreaPhase(five), true);
+  assert.equal(five.phase, 5);
+});
+
+test('peninsula spellings, beach avenue, towers, and city sectors get their own place', () => {
+  const panasula = { is_property: true, phase: null, phase_marks: [6], area: 'Panasula', listing_excerpt: '100 yds commercial any lane panasula' };
+  assert.equal(applyKnownAreaPhase(panasula), true);
+  assert.equal(panasula.phase, 8);
+  const beach = { is_property: true, phase: 5, area: 'Usman', listing_excerpt: '100 yard plot usman Near beech avenue' };
+  assert.equal(applyKnownAreaPhase(beach), true);
+  assert.equal(beach.phase, 8);
+  const tower = { is_property: true, phase: 5, area: 'Tower 16', vicinity: 'Tower 17 facing' };
+  assert.equal(applyKnownAreaPhase(tower), true);
+  assert.equal(tower.phase, null);
+  const sector = { is_property: true, phase: 5, area: 'SECTOR 7C' };
+  assert.equal(applyKnownAreaPhase(sector), true);
+  assert.equal(sector.phase, null);
+});
+
+test('khadda, stadium commercial, and dalton are one phase 5 place', () => {
+  for (const area of ['Khadda Market', 'Khada Market', 'Stadium Commercial', 'Stadium Comm', 'Delton', 'Dalton Commercial']) {
+    assert.deepEqual(areaOnlyPhases({ is_property: true, area }), [5]);
+  }
+  assert.deepEqual(areaOnlyPhases({ is_property: true, area: 'Stadium' }), [5]);
+});

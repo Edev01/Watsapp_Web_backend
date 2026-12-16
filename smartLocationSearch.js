@@ -4,7 +4,7 @@
  * (so "phase vi" never matches "phase viii").
  */
 
-const { assignTerritory, phasesContaining, areaOnlyPhases, murtazaPlacePhase, isDhaCityListing, isBahriaTownListing, isCliftonNeighborhood, isGulshanNeighborhood, isOutsideDhaNeighborhood, conflictingPlacePhases, isDhaKarachiPhaseListing, learnedPhasesFor } = require('./phaseTerritory');
+const { assignTerritory, areaOnlyPhases, namedPlace, murtazaPlacePhase, isDhaCityListing, isBahriaTownListing, isCliftonNeighborhood, isGulshanNeighborhood, isOutsideDhaNeighborhood, conflictingPlacePhases, isDhaKarachiPhaseListing, learnedPhasesFor, writtenPhase } = require('./phaseTerritory');
 
 const {
   correctLocalityTypos,
@@ -133,8 +133,22 @@ function societyForms(token) {
   }
   const hit = matchLocality(t);
   if (hit) localityVariants(hit).forEach((v) => forms.add(v.toLowerCase()));
+  if (['flat', 'flats', 'apartment', 'apartments', 'appartment', 'appartments'].includes(t)) {
+    ['flat', 'flats', 'apartment', 'apartments', 'appartment', 'appartments'].forEach((word) => forms.add(word));
+  }
+  if (t === 'commercial' || t === 'comm') {
+    forms.add('commercial');
+    forms.add('comm');
+    forms.add(' com');
+  }
   return [...forms];
 }
+
+/** Khadda Market, Stadium Commercial, and Dalton/Delton are one Phase 5 commercial. */
+const KHADDA_NAMES = [
+  'khadda market', 'khada market', 'stadium commercial', 'stadium comm',
+  'delton commercial', 'dalton commercial', 'khadda', 'khada', 'delton', 'dalton'
+];
 
 /** Boundary-safe "street/road 10" / "st/rd 10" (not 100, not 10th, not St 10.60 sizes). */
 /**
@@ -326,6 +340,17 @@ function parseSmartLocationQuery(raw) {
   }
 
   const tokens = lower.split(/[\s,&/|]+/).map(cleanToken).filter(Boolean);
+  if (/\bittehad\b/.test(lower) && /\b(?:commercial|comm|com)\b/.test(lower)) {
+    mustGroups.push(['ittehad commercial', 'ittehad com', 'ittehad comm']);
+    ['ittehad', 'commercial', 'comm', 'com'].forEach((word) => consumed.add(word));
+  }
+  if (KHADDA_NAMES.some((name) => lower.includes(name))) {
+    mustGroups.push(KHADDA_NAMES);
+    KHADDA_NAMES.forEach((name) => name.split(' ').forEach((word) => consumed.add(word)));
+    consumed.add('market');
+    consumed.add('commercial');
+    consumed.add('comm');
+  }
 
   // Bare "khayaban" / "khybn" (no street name) → match Khayaban word family
   // + kh-e-X short forms (regex) + known corridor streets on place fields only
@@ -622,6 +647,8 @@ function phaseSearchKeeps(row, want, areas) {
 
   if (murtazaPlacePhase(row) === 8) return wanted === 8;
   if (conflictingPlacePhases(row)) return false;
+  const written = writtenPhase(row);
+  if (written) return written === wanted;
 
   const areaPhase = areaOnlyPhases(row);
   if (areaPhase.length === 1) return areaPhase[0] === wanted;
@@ -645,10 +672,6 @@ function phaseSearchKeeps(row, want, areas) {
   if (phase == null && marks.length > 1) return false;
   const assigned = assignTerritory(row);
   if (assigned.phases.length === 1) return assigned.phases[0] === wanted;
-  if (row?.geo_lat != null && row?.geo_lng != null) {
-    const inside = phasesContaining(Number(row.geo_lng), Number(row.geo_lat));
-    if (inside.length === 1) return inside[0] === wanted;
-  }
   return false;
 }
 
@@ -772,7 +795,15 @@ function interpretDhaSearch(raw) {
   const phaseMatch = text.match(phaseRe);
   if (phaseMatch) {
     const phaseNumber = parsePhaseNumber(phaseMatch[1]);
-    if (phaseNumber) return { kind: 'phase', phaseNumber, area: '' };
+    if (phaseNumber) {
+      const rest = text
+        .replace(phaseRe, ' ')
+        .replace(/\b(?:dha|defence|defense|defance|karachi)\b/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const area = rest.split(' ').filter((word) => word.length >= 4 && !GENERIC_TAIL.has(word)).join(' ');
+      return { kind: 'phase', phaseNumber, area };
+    }
   }
 
   if (DHA_ONLY.test(text)) return { kind: 'dha-all', phaseNumber: null, area: '' };
@@ -816,6 +847,9 @@ function areaQueryKeeps(row, query) {
   const qPhase = areaOnlyPhases({ is_property: true, area: q });
   const rPhase = areaOnlyPhases(row);
   if (qPhase.length === 1 && rPhase.length === 1 && qPhase[0] !== rPhase[0]) return false;
+  const qPlace = namedPlace({ is_property: true, area: q });
+  const rPlace = namedPlace(row);
+  if (qPlace && rPlace && qPlace.stem !== rPlace.stem) return false;
   const rowText = `${row?.area || ''} ${row?.vicinity || ''}`;
   if (/\bcommercial\b/i.test(q) && /\bkhayaban\b/i.test(rowText) && !/\bcommercial\b/i.test(rowText)) return false;
   if (/\bkhayaban\b/i.test(q) && /\bcommercial\b/i.test(rowText) && !/\bkhayaban\b/i.test(rowText)) return false;

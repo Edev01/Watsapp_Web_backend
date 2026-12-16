@@ -806,10 +806,58 @@ async function callIntervalSlice(jobs) {
 }
 
 /**
+ * One OpenAI call per broadcast. The listings array from that call is what gets saved.
+ * A failed call is tried once more. After the second miss the message stays pending
+ * for the next interval, and this hit moves on to the other messages.
+ */
+async function callOwnExtracts(jobs) {
+  const { extractMessage } = require('./extract/extractor');
+  const { classifyExtractError } = require('./extract/errorClassify');
+  const outcomes = [];
+  let called = false;
+  let held = false;
+  for (const job of jobs) {
+    if (held) break;
+    const claimed = await claimJobs([job], EXTRACT_V2_MODEL);
+    if (!claimed.length) continue;
+    const one = claimed[0];
+    let saved = null;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      try {
+        const extracted = await extractMessage(one);
+        called = true;
+        saved = await persistExtraction(one, extracted.extraction, extracted.model, extracted.provider);
+        break;
+      } catch (err) {
+        called = true;
+        const classified = classifyExtractError(err);
+        console.warn(
+          `[ai] OpenAI call for multi-listing message ${one.id} failed (attempt ${attempt}/2): ${String(err.message || err).slice(0, 160)}`
+        );
+        if (classified.isAuth || classified.isQuota || classified.is429 || classified.is402) {
+          held = true;
+          break;
+        }
+      }
+    }
+    await releaseClaim(one.id, EXTRACT_V2_MODEL);
+    if (saved) {
+      alreadySentIds.add(Number(one.id));
+      outcomes.push(saved);
+    } else {
+      alreadySentIds.add(Number(one.id));
+      outcomes.push({ id: one.id, ok: false, retry: true });
+    }
+  }
+  return { outcomes, called, held };
+}
+
+/**
  * Every 20 minutes, every pending message after the id and date cutoff is drained
- * in this same hit, in one OpenAI call. An empty pending set does not call.
- * Ids the reply omits are retried once in this hit; if they are still pending,
- * the next hit includes them again.
+ * in this same hit. Single-property messages share one OpenAI call. A message with
+ * several offers is sent alone, and each item in its listings array is saved.
+ * An empty pending set does not call. Ids a batch reply omits are retried once
+ * in this hit; if they are still pending, the next hit includes them again.
  */
 async function processIntervalBatch(userId) {
   await ensureBatchWindow();
@@ -830,16 +878,24 @@ async function processIntervalBatch(userId) {
 
     if (!announced) {
       console.info(
-        `[ai] ${minutes}-minute hit: draining every pending message above the cutoff ` +
-          `in one OpenAI call (${modelName})`
+        `[ai] ${minutes}-minute hit: draining every pending message above the cutoff (${modelName}). ` +
+          'Single-property messages share one call. A message with several offers gets its own call.'
       );
       announced = true;
     }
 
-    const chunks = [gathered.aiJobs];
+    const { messageNeedsOwnExtract } = require('./listingSplitter');
+    const ownJobs = [];
+    const batchJobs = [];
+    for (const job of gathered.aiJobs) {
+      if (messageNeedsOwnExtract(job.message)) ownJobs.push(job);
+      else batchJobs.push(job);
+    }
+    const chunks = batchJobs.length ? [batchJobs] : [];
     totalJobs += gathered.aiJobs.length;
     console.info(
-      `[ai] ${gathered.aiJobs.length} pending message(s) in this pass, 1 call`
+      `[ai] ${gathered.aiJobs.length} pending message(s) in this pass: ` +
+        `${batchJobs.length} share one call, ${ownJobs.length} multi-listing call(s)`
     );
 
     let passCalled = false;
@@ -873,6 +929,23 @@ async function processIntervalBatch(userId) {
         break;
       }
     }
+
+    if (!held && ownJobs.length) {
+      console.info(`[ai] ${ownJobs.length} multi-listing message(s), one OpenAI call each`);
+      const own = await callOwnExtracts(ownJobs);
+      outcomes.push(...own.outcomes);
+      if (own.called) {
+        calledApi = true;
+        passCalled = true;
+      }
+      if (own.held) {
+        held = true;
+        console.warn(
+          '[ai] A multi-listing call hit auth or quota; the rest of the pending set stays for the next interval'
+        );
+      }
+    }
+
     if (!held && !passCalled) {
       console.warn('[ai] Pending messages were not claimed; stopping this hit');
       break;

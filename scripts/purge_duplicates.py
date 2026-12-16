@@ -140,18 +140,27 @@ def body_dedupe_key(text: str, min_len: int = 8, max_len: int = 800) -> Optional
 
 
 def pick_listing_body_text(row: Dict[str, Any]) -> str:
-    """Longest of raw WhatsApp message / excerpt / summary."""
-    candidates = [
-        row.get("raw_message") or row.get("message") or "",
-        row.get("listing_excerpt") or "",
-        row.get("summary") or "",
-    ]
-    best = ""
-    for c in candidates:
-        s = str(c or "")
-        if len(_WS_RE.sub(" ", s).strip()) > len(_WS_RE.sub(" ", best).strip()):
-            best = s
-    return best
+    """The card's own offer. Excerpt first, so two inventories in one message stay
+    separate and a repost of that same offer still collapses.
+    The full WhatsApp text is only used when the card has no offer of its own.
+    """
+    excerpt = str(row.get("listing_excerpt") or "").strip()
+    summary = str(row.get("summary") or "").strip()
+    raw = str(row.get("raw_message") or row.get("message") or "").strip()
+    if len(excerpt) >= 24:
+        return excerpt
+    if len(summary) >= 24:
+        return summary
+    return raw or excerpt or summary
+
+
+def listing_dedupe_text(row: Dict[str, Any]) -> str:
+    """Offer text plus SALE/RENT, so a rent card and a sale card of the same place both stay."""
+    text = pick_listing_body_text(row)
+    purpose = str(row.get("purpose") or "").strip().upper()
+    if purpose in ("RENT", "SALE"):
+        text = f"{text}\n{purpose}"
+    return text
 
 
 def bodies_are_same(a: str, b: str) -> bool:
@@ -307,7 +316,7 @@ def find_listing_body_dups(
 ) -> List[Tuple[Dict[str, Any], int, str]]:
     """
     Same property CARD BODY per user → keep newest listing id.
-    Uses raw WhatsApp text (longest of message/excerpt/summary) — NOT row id.
+    Uses that card's own excerpt, not the whole WhatsApp message.
     """
     params: List[Any] = []
     filt = ""
@@ -337,7 +346,7 @@ def find_listing_body_dups(
         rows,
         id_field="id",
         user_field="user_id",
-        body_fn=lambda r: body_dedupe_key(pick_listing_body_text(r)),
+        body_fn=lambda r: body_dedupe_key(listing_dedupe_text(r)),
         reason="same_listing_body",
     )
 

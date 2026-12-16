@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { interpretDhaSearch, phaseSearchKeeps, parseScrapedMessageId, areaQueryKeeps } = require('../smartLocationSearch');
+const { interpretDhaSearch, phaseSearchKeeps, parseScrapedMessageId, areaQueryKeeps, parseSmartLocationQuery } = require('../smartLocationSearch');
 const { rememberPin, areaOnlyPhases } = require('../phaseTerritory');
 const { collectPhaseAreaNames, isPhaseAreaLabel, isPhaseAreaChip, phasePlaceCandidates, labelsFromConfirmed, searchTermsFromConfirmed, tagsFromGooglePlaces, specificAreaTerms, areaSpellingTerms, choosePlacesArea, chipBelongsToPhase } = require('../ai/googlePhaseMap');
 
@@ -296,11 +296,17 @@ test('google phase locations are the place tags, not shops or other phases', () 
 });
 
 test('phase 5 search drops other societies and unnamed scraps', () => {
-  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Clifton', vicinity: 'DHA' }, 5, ['Badar Commercial']), true);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Clifton', vicinity: 'DHA' }, 5, ['Badar Commercial']), false);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'Clifton Block 5', vicinity: '' }, 5, []), false);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA City Karachi' }, 5, ['Badar Commercial']), false);
   assert.equal(phaseSearchKeeps({ phase: null, area: 'Bahria Town', vicinity: '' }, 5, ['market', 'bahria']), false);
-  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Florida Homes', vicinity: '' }, 5, ['Badar Commercial']), true);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Florida Homes', vicinity: '' }, 5, ['Badar Commercial']), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Zamzama Commercial', vicinity: '' }, 5, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 7, area: 'Sector 14B', vicinity: 'Phase 7' }, 7, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Emaar Oceanfront', vicinity: '' }, 5, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 8, area: 'Emaar Oceanfront', vicinity: '' }, 8, []), true);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Rahat Commercial' }, 'Bukhari Commercial'), false);
+  assert.equal(areaQueryKeeps({ phase: 5, area: 'Khadda Market' }, 'Dalton Commercial'), true);
   assert.equal(phaseSearchKeeps({ phase: 6, area: 'Rahat Commercial', vicinity: '' }, 6, ['Bukhari Commercial Area']), true);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA', vicinity: 'Phase 5' }, 5, []), true);
   assert.equal(phaseSearchKeeps({ phase: null, area: 'Badar Commercial', vicinity: '' }, 5, ['Badar Commercial']), true);
@@ -360,6 +366,37 @@ test('a named place does not keep the neighboring commercial', () => {
   const city = specificAreaTerms('DHA City Karachi', ['Tauheed Commercial Area', 'Sector 9']);
   assert.ok(city.tokens.includes('dha city'));
   assert.equal(city.areas.some((name) => /tauheed|sector 9/i.test(name)), false);
+});
+
+test('written phase, peninsula, towers, and city sectors stay in their own search', () => {
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'DHA Phase 7', vicinity: 'Main Ittehad opposite Bilal Masjid' }, 6, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'DHA Phase 7', vicinity: 'Main Ittehad opposite Bilal Masjid' }, 7, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Phase 7', vicinity: 'Main Shahbaz' }, 6, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Phase 7', vicinity: 'Main Shahbaz' }, 7, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA Phase VIII', vicinity: 'Saba Avenue' }, 5, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA Phase VIII', vicinity: 'Saba Avenue' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Phase 5', summary: 'Upper portion for rent, 500 yards, Phase 5' }, 6, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Phase 5' }, 5, []), true);
+  assert.equal(phaseSearchKeeps({ phase: null, phase_marks: [6], area: 'Panasula' }, 6, []), false);
+  assert.equal(phaseSearchKeeps({ phase: null, phase_marks: [6], area: 'Panasula' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Usman', listing_excerpt: 'Near beech avenue' }, 5, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Usman', listing_excerpt: 'Near beech avenue' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'Tower 8 Ground Floor' }, 6, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Tower 16', vicinity: 'Tower 17 facing' }, 5, []), false);
+  assert.equal(phaseSearchKeeps({ phase: null, area: 'SECTOR 7C' }, 5, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 8, area: 'Rahat Commercial', vicinity: '' }, 6, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Murtaza Commercial', vicinity: 'Phase 6' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Murtaza Commercial', vicinity: 'Phase 6' }, 6, []), false);
+});
+
+test('khadda names search as one area and ittehad commercial includes flats and com', () => {
+  const khadda = parseSmartLocationQuery('dalton commercial');
+  assert.ok(khadda.mustGroups.some((group) => group.includes('khadda') && group.includes('stadium commercial') && group.includes('delton')));
+  const stadium = parseSmartLocationQuery('stadium');
+  assert.equal(stadium.mustGroups.some((group) => group.includes('khadda market')), false);
+  const flats = parseSmartLocationQuery('ittehad commercial flats');
+  assert.ok(flats.mustGroups.some((group) => group.includes('ittehad com') && group.includes('ittehad commercial')));
+  assert.ok(flats.mustGroups.some((group) => group.includes('appartment') && group.includes('flats')));
 });
 
 test('scraped message id search accepts id, hash, and bare digits', () => {
