@@ -4,7 +4,8 @@
  * (so "phase vi" never matches "phase viii").
  */
 
-const { assignTerritory, areaOnlyPhases, namedPlace, murtazaPlacePhase, isDhaCityListing, isBahriaTownListing, isCliftonNeighborhood, isGulshanNeighborhood, isOutsideDhaNeighborhood, conflictingPlacePhases, isDhaKarachiPhaseListing, learnedPhasesFor, writtenPhase } = require('./phaseTerritory');
+const { assignTerritory, areaOnlyPhases, namedPlace, murtazaPlacePhase, polygonPlace, listingMentionsPlace, isDhaCityListing, isBahriaTownListing, isCliftonNeighborhood, isGulshanNeighborhood, isOutsideDhaNeighborhood, conflictingPlacePhases, isDhaKarachiPhaseListing, learnedPhasesFor, writtenPhase } = require('./phaseTerritory');
+const { interpretBtkSearch, hasPrecinctMarker } = require('./ai/btkPrecincts');
 
 const {
   correctLocalityTypos,
@@ -646,6 +647,8 @@ function phaseSearchKeeps(row, want, areas) {
   if (learned && learned.length === 0) return false;
 
   if (murtazaPlacePhase(row) === 8) return wanted === 8;
+  const pinned = polygonPlace(row);
+  if (pinned) return pinned.phase === wanted;
   if (conflictingPlacePhases(row)) return false;
   const written = writtenPhase(row);
   if (written) return written === wanted;
@@ -663,7 +666,22 @@ function phaseSearchKeeps(row, want, areas) {
   const marks = Array.isArray(row?.phase_marks) ? [...new Set(row.phase_marks.map(Number))] : [];
 
   // A resolved phase is the only phase, even when the text still names several.
-  if (resolved && multiText) return phase === wanted;
+  if (resolved && multiText) {
+    const stated = new Set(named);
+    const placeText = [locationPhaseText(row), ...(Array.isArray(row?.place_tags) ? row.place_tags : [])].join(' ');
+    const rangeRe = /\b(?:phase|pahse|phse|fase|ph)[\s-]*(\d{1,2})\s*(?:to|and|-|\/)\s*(?:(?:phase|pahse|phse|fase|ph)[\s-]*)?(\d{1,2})\b/gi;
+    for (const match of placeText.matchAll(rangeRe)) {
+      stated.add(Number(match[1]));
+      stated.add(Number(match[2]));
+    }
+    if (stated.size && !stated.has(phase)) {
+      const nums = [...stated];
+      const lo = Math.min(...nums);
+      const hi = Math.max(...nums);
+      if (phase < lo || phase > hi) return stated.has(wanted);
+    }
+    return phase === wanted;
+  }
   // A saved range matches its start until that row is resolved to one phase.
   if (span) return phase === wanted;
   if (named.length === 1) return named[0] === wanted;
@@ -819,6 +837,33 @@ function interpretDhaSearch(raw) {
   return { kind: 'area', phaseNumber: null, area };
 }
 
+/**
+ * The query string picks one area.
+ * Phase / Ph + number is DHA. P + number, Pr + number, or Precinct is Bahria.
+ * A phase word is never read as a precinct. A P-code is never read as a phase.
+ */
+function areaSearchTarget(raw) {
+  const text = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!text) return { family: 'other' };
+  const dha = interpretDhaSearch(text);
+  const phaseMarker = dha.kind === 'phase' && dha.phaseNumber;
+  const precinctMarker = hasPrecinctMarker(text);
+  const bahriaWord = /\b(?:bahria|btk)\b/i.test(text);
+  const dhaWord = /\b(?:dha|d\.h\.a|defence|defense|defance)\b/i.test(text);
+
+  if (phaseMarker && !precinctMarker && !(bahriaWord && !dhaWord)) {
+    return { family: 'dha-phase', phaseNumber: dha.phaseNumber, area: dha.area || '' };
+  }
+  if (precinctMarker || bahriaWord) {
+    const intent = interpretBtkSearch(text);
+    if (intent) return { family: 'btk', intent };
+  }
+  if (phaseMarker) {
+    return { family: 'dha-phase', phaseNumber: dha.phaseNumber, area: dha.area || '' };
+  }
+  return { family: 'other' };
+}
+
 /** DHA City, Clifton, and Bahria searches. A phase query is not one of these. */
 function societySearchKind(parsed) {
   const text = String(parsed?.rawQuery || parsed?.displayQuery || '')
@@ -844,12 +889,15 @@ function areaQueryKeeps(row, query) {
   if (isOutsideDhaNeighborhood(row) && !/\b(?:gulshan|pechs|dhoraji|gulistan|johar|civil|nagan|superhighway)\b/.test(qLow)) {
     return false;
   }
+  const qPlace = namedPlace({ is_property: true, area: q });
+  if (qPlace) {
+    if (isBahriaTownListing(row) || isCliftonNeighborhood(row) || isDhaCityListing(row)) return false;
+    if (isGulshanNeighborhood(row) && !/\bgulshan\b/.test(qLow)) return false;
+    return listingMentionsPlace(row, qPlace);
+  }
   const qPhase = areaOnlyPhases({ is_property: true, area: q });
   const rPhase = areaOnlyPhases(row);
   if (qPhase.length === 1 && rPhase.length === 1 && qPhase[0] !== rPhase[0]) return false;
-  const qPlace = namedPlace({ is_property: true, area: q });
-  const rPlace = namedPlace(row);
-  if (qPlace && rPlace && qPlace.stem !== rPlace.stem) return false;
   const rowText = `${row?.area || ''} ${row?.vicinity || ''}`;
   if (/\bcommercial\b/i.test(q) && /\bkhayaban\b/i.test(rowText) && !/\bcommercial\b/i.test(rowText)) return false;
   if (/\bkhayaban\b/i.test(q) && /\bcommercial\b/i.test(rowText) && !/\bkhayaban\b/i.test(rowText)) return false;
@@ -881,6 +929,7 @@ module.exports = {
   khayabanForms,
   correctPhaseTypos,
   interpretDhaSearch,
+  areaSearchTarget,
   listingCoversPhase,
   isDefenceViewPlace,
   isCliftonOnlyPlace,

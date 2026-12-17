@@ -19,11 +19,15 @@ test('a named commercial with no phase is pinned inside its ring', () => {
   assert.deepEqual(twelfth.phases, [2]);
 });
 
-test('a written phase beats the area ring', () => {
+test('a known place stays in its ring when the stored phase disagrees', () => {
   const row = assignTerritory({ is_property: true, phase: 8, area: 'Rahat Commercial' });
-  assert.deepEqual(row.phases, [8]);
-  assert.equal(pointInKey(row.lng, row.lat, '8'), true);
-  assert.equal(pointInKey(row.lng, row.lat, '6'), false);
+  assert.deepEqual(row.phases, [6]);
+  assert.equal(pointInKey(row.lng, row.lat, '6'), true);
+  assert.equal(pointInKey(row.lng, row.lat, '8'), false);
+  const moved = { is_property: true, phase: 1, phase_max: 1, phase_marks: [1], area: 'Rahat Commercial', vicinity: 'Phase 1' };
+  assert.equal(applyKnownAreaPhase(moved), true);
+  assert.equal(moved.phase, 6);
+  assert.deepEqual(moved.phase_marks, [6]);
 });
 
 test('a shared name with no phase is pinned in one ring', () => {
@@ -163,19 +167,25 @@ test('phase 7 extension places sit in the extension ring and search as phase 7',
   assert.equal(pointInKey(tariq.lng, tariq.lat, '7e'), true);
 });
 
-test('a written phase beats Ittehad, Shahbaz, and Saba', () => {
+test('a known commercial uses its polygon, and a bare phase or Ittehad road keeps the written phase', () => {
   const ittehad = { is_property: true, phase: 6, area: 'DHA Phase 7', vicinity: 'Main Ittehad opposite Bilal Masjid' };
   assert.equal(applyKnownAreaPhase(ittehad), true);
   assert.equal(ittehad.phase, 7);
-  const shahbaz = { is_property: true, phase: 6, area: 'Phase 7', vicinity: 'Main Shahbaz' };
+  const shahbaz = { is_property: true, phase: 7, phase_max: 7, phase_marks: [7], area: 'Phase 7', vicinity: 'Main Shahbaz' };
   assert.equal(applyKnownAreaPhase(shahbaz), true);
-  assert.equal(shahbaz.phase, 7);
-  const saba = { is_property: true, phase: 5, area: 'DHA Phase VIII', vicinity: 'Saba Avenue' };
+  assert.equal(shahbaz.phase, 6);
+  const saba = { is_property: true, phase: 8, phase_max: 8, phase_marks: [8], area: 'DHA Phase VIII', vicinity: 'Saba Avenue' };
   assert.equal(applyKnownAreaPhase(saba), true);
-  assert.equal(saba.phase, 8);
+  assert.equal(saba.phase, 5);
   const five = { is_property: true, phase: 6, area: 'Phase 5', vicinity: '' };
   assert.equal(applyKnownAreaPhase(five), true);
   assert.equal(five.phase, 5);
+  const street = { is_property: true, phase: 2, phase_max: 2, phase_marks: [2], area: '21st commercial street', vicinity: 'Phase 2 Extension' };
+  assert.equal(applyKnownAreaPhase(street), false);
+  assert.equal(street.phase, 2);
+  const lahore = { is_property: true, phase: 6, phase_marks: [6], area: 'DHA Lahore Phase 6' };
+  assert.equal(applyKnownAreaPhase(lahore), true);
+  assert.equal(lahore.phase, null);
 });
 
 test('peninsula spellings, beach avenue, towers, and city sectors get their own place', () => {
@@ -191,6 +201,83 @@ test('peninsula spellings, beach avenue, towers, and city sectors get their own 
   const sector = { is_property: true, phase: 5, area: 'SECTOR 7C' };
   assert.equal(applyKnownAreaPhase(sector), true);
   assert.equal(sector.phase, null);
+});
+
+test('the listing commercial wins over a footer address, a road, and a boundary landmark', () => {
+  const muslim = {
+    is_property: true,
+    phase: 2,
+    phase_max: 2,
+    phase_marks: [2],
+    area: 'DHA Phase 2',
+    vicinity: 'Muslim Commercial, Main Khayaban-e-Ittehad, Near Clock Tower',
+    location_text: 'Muslim Commercial',
+    street_text: 'Main Khayaban-e-Ittehad',
+    listing_excerpt: 'Shop 432 Sqft, Muslim Commercial-Main Khy-Ittehad,Near Clock Tower',
+    place_tags: ['DHA Phase 6', 'Muslim Commercial', 'Phase 2']
+  };
+  assert.equal(applyKnownAreaPhase(muslim), true);
+  assert.equal(muslim.phase, 6);
+  assert.equal(muslim.area, 'Muslim Commercial');
+  assert.equal(muslim.place_tags.includes('Phase 2'), false);
+
+  const tariq = {
+    is_property: true,
+    phase: 2,
+    phase_max: 2,
+    phase_marks: [2],
+    area: 'Tariq Commercial',
+    vicinity: 'A Market, Phase 2, 2nd Street',
+    location_text: 'Tariq Commercial',
+    listing_excerpt: 'Plot For Sale Tariq Commercial 100 yards 2nd Street',
+    place_tags: ['Tariq Commercial', 'A Market', 'Phase 2']
+  };
+  assert.equal(applyKnownAreaPhase(tariq), true);
+  assert.equal(tariq.phase, 7);
+  assert.equal(tariq.vicinity, '2nd Street');
+  assert.deepEqual(tariq.place_tags, ['Tariq Commercial']);
+
+  const saba = {
+    is_property: true,
+    phase: 8,
+    phase_max: 8,
+    phase_marks: [8],
+    area: 'Main Saba Avenue, DHA Phase VIII',
+    vicinity: 'Btw Tipu & Khyber',
+    listing_excerpt: 'Main Saba Avenue DHA Phase VIII Btw Tipu & Khyber'
+  };
+  assert.equal(applyKnownAreaPhase(saba), true);
+  assert.equal(saba.phase, 5);
+
+  const requirement = {
+    is_property: true,
+    phase: 5,
+    phase_max: 5,
+    phase_marks: [5],
+    area: 'DHA',
+    vicinity: 'Khayaban-e-Qasim, Khayaban-e-Roomi, Khayaban-e-Iqbal, Khayaban-e-Ghalib, Before Saba Avenue',
+    listing_excerpt: 'REQUIRED 500SQYARD DHA PHASE 8 KHYABAN E QASIM. KHYABAN E ROOMI. KHYABAN E IQBAL. KHYABAN E GLAIB BEFOR SABA AVENUE'
+  };
+  assert.equal(applyKnownAreaPhase(requirement), true);
+  assert.equal(requirement.phase, 8);
+
+  const corner = {
+    is_property: true,
+    phase: 4,
+    phase_max: 4,
+    phase_marks: [4],
+    area: 'Defence',
+    vicinity: 'Phase 4, Badar Corner, Rahat Street 5',
+    location_text: 'Badar Corner',
+    street_text: 'Rahat Street 5',
+    listing_excerpt: '5th street badar corner 90x100 old house'
+  };
+  assert.equal(applyKnownAreaPhase(corner), false);
+  assert.equal(corner.phase, 4);
+
+  const spelled = { is_property: true, phase: null, area: 'Almurtaza Commercial Lane 2' };
+  assert.equal(applyKnownAreaPhase(spelled), true);
+  assert.equal(spelled.phase, 8);
 });
 
 test('khadda, stadium commercial, and dalton are one phase 5 place', () => {

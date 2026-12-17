@@ -124,17 +124,35 @@ function chipLabels() {
   return ALL_CODES.map(precinctLabel);
 }
 
+/** P8 / P-8 / P 8 / Precinct 8. "Ph 8" and "Phase 8" are DHA, not a precinct. */
+function hasPrecinctMarker(text) {
+  const t = String(text || '');
+  if (/\b(?:precincts?|precints?)\b/i.test(t)) return true;
+  if (/\bpr[\.\-\s]*\d{1,2}[a-z]?\b/i.test(t)) return true;
+  return /(?:^|[^A-Za-z])p(?!h)[\.\-\s]?\d{1,2}[a-z]?\b/i.test(t);
+}
+
+function listingTagText(row) {
+  const tags = []
+    .concat(Array.isArray(row?.place_tags) ? row.place_tags : [])
+    .concat(Array.isArray(row?.placeTags) ? row.placeTags : []);
+  return [row?.vicinity, ...tags].join(' ');
+}
+
 function listingPrecincts(row) {
+  // Vicinity and tags are the saved precinct. A leftover "P8" in location_text
+  // does not move a card whose saved precinct is a different number.
+  const structured = parsePrecincts(listingTagText(row));
+  if (structured.length) return structured;
+  const rest = [row?.area, row?.location_text, row?.street_text].join(' ');
+  const placeIsPhase = /\b(?:phase|pahse|phse|fase|ph)\s*(?:[ivxlcdm]{1,6}|\d{1,2})\b/i.test(rest)
+    && !hasPrecinctMarker(rest)
+    && !/\b(?:bahria|btk)\b/i.test(`${rest} ${row?.vicinity || ''}`);
+  if (placeIsPhase) return [];
   const excerpt = String(row?.listing_excerpt || row?.listingExcerpt || '').trim();
   const fromExcerpt = parsePrecincts(excerpt);
   if (fromExcerpt.length) return fromExcerpt;
-  if (excerpt) return [];
-  return parsePrecincts([
-    row?.vicinity,
-    row?.location_text,
-    ...(Array.isArray(row?.place_tags) ? row.place_tags : []),
-    ...(Array.isArray(row?.placeTags) ? row.placeTags : []),
-  ].join(' '));
+  return parsePrecincts(rest);
 }
 
 function inferredYardages(row) {
@@ -376,6 +394,7 @@ module.exports = {
   precinctLabel,
   precinctSearchTerms,
   chipLabels,
+  hasPrecinctMarker,
   listingPrecincts,
   inferredYardages,
   applyBtkListing,

@@ -127,6 +127,14 @@ function fold(value) {
     .replace(/\b(ayobia|ayoubi)\b/g, 'ayubia')
     .replace(/\b(zulfqar|zuliqar)\b/g, 'zulfiqar')
     .replace(/\b(ayoubia|ayyubia)\b/g, 'ayubia')
+    .replace(/\b(?:almurtaza|almurtuza|murtuza)\b/g, 'murtaza')
+    .replace(/\bal\s+murtazas?\b/g, 'murtaza')
+    .replace(/\bal\s+murtuzas?\b/g, 'murtaza')
+    .replace(/\bsabah\s+avenue\b/g, 'saba avenue')
+    .replace(/\bcreek\s+vistas\b/g, 'creek vista')
+    .replace(/\bbeache\b/g, 'beach')
+    .replace(/\bbefor\b/g, 'before')
+    .replace(/\bbuhkari\b/g, 'bukhari')
     .replace(/\b(?:khyaban|khybn|khaybn|khayabn|khayban|khyabn|khayaben|khy)\b/g, 'khayaban')
     .replace(/\b([a-z])\s+\1\b/g, '$1$1');
 }
@@ -256,9 +264,33 @@ function saltedPin(phaseKey, salt) {
 /** Drop "near Shaheen" so the landmark does not become the place. */
 function withoutLandmark(key) {
   return String(key || '')
-    .replace(/\b(?:near|opposite|opp|behind|beside|next to|close to|in front of)\b.*$/g, ' ')
+    .replace(/\b[a-z0-9]+\s+facing\b/g, ' ')
+    .replace(/\bfacing\s+[a-z0-9]+\b/g, ' ')
+    .replace(/\b(?:near|opposite|opp|behind|beside|next to|close to|in front of|before|after|between|btw)\b.*$/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** A commercial name used as a street, lane, park, or corner is not that commercial. Sahil Street is the place. */
+const FALSE_FRIEND_STEMS = new Set([
+  'rahat', 'bukhari', 'badar', 'shaheen', 'muslim', 'nishat', 'jami', 'jamia', 'tariq', 'shahbaz', 'shehbaz', 'seher'
+]);
+
+function isLooseLandmark(key, stem) {
+  if (!FALSE_FRIEND_STEMS.has(stem)) return false;
+  const road = new RegExp(`\\b${stem}\\s+(?:street|st|lane|park|corner|colony|hospital|residency|arcade|view)\\b`);
+  if (!road.test(key)) return false;
+  if (new RegExp(`\\b${stem}\\s+(?:commercial|avenue|market)\\b`).test(key)) return false;
+  return true;
+}
+
+const ROAD_STEMS = new Set([
+  'khayaban e ittehad', 'ittehad', 'khayaban e tariq', 'khayaban e seher', 'khayaban e khalid', 'dha 8'
+]);
+
+function samePlace(a, b) {
+  const norm = (stem) => ({ shehbaz: 'shahbaz', jamia: 'jami' }[stem] || stem);
+  return norm(a?.stem) === norm(b?.stem);
 }
 
 /**
@@ -288,7 +320,96 @@ function murtazaPlacePhase(row) {
   return 8;
 }
 
+function pushPlace(hits, place) {
+  if (!place || place.numbers.length !== 1) return;
+  if (/^\d+ commercial$/.test(place.stem)) return;
+  if (hits.some((hit) => hit.stem === place.stem)) return;
+  hits.push(place);
+}
+
+/** Every commercial named in one line. A numbered street and a park/lane/corner do not count. */
+function placesIn(text) {
+  let key = withoutLandmark(fold(text));
+  key = fold(stripPhaseWords(key));
+  if (!key) return [];
+  if (/\b\d{1,2}(?:st|nd|rd|th)?\s+commercial\b/.test(key)) return [];
+  const hits = [];
+  const khayabanTariq = /\bkhayaban\b/.test(key) && /\btariq\b/.test(key) && !/\bcommercial\b/.test(key);
+  const khayabanSeher = /\bkhayaban\b/.test(key) && /\bseher\b/.test(key);
+  const stems = [...PLACES].sort((a, b) => b.stem.length - a.stem.length);
+  for (const place of stems) {
+    if (khayabanTariq && place.stem === 'tariq') continue;
+    if (khayabanSeher && place.stem === 'seher') continue;
+    const escaped = place.stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!new RegExp(`\\b${escaped}\\b`).test(key)) continue;
+    if (isLooseLandmark(key, place.stem)) continue;
+    pushPlace(hits, place);
+  }
+  if (/\bittehad\b/.test(key) && !hits.some((hit) => /ittehad/.test(hit.stem))) {
+    if (/\bcommercial\b/.test(key)) pushPlace(hits, { numbers: [6], pinKey: '6', stem: 'ittehad commercial' });
+    else if (/\bkhayaban\b/.test(key)) pushPlace(hits, { numbers: [7], pinKey: '7', stem: 'khayaban e ittehad' });
+    else pushPlace(hits, { numbers: [6], pinKey: '6', stem: 'ittehad' });
+  }
+  if (/\bkhalid\b/.test(key) && /\bcommercial\b/.test(key)) {
+    pushPlace(hits, { numbers: [7], pinKey: '7e', stem: 'khalid commercial' });
+  } else if (/\bkhayaban\b/.test(key) && /\bkhalid\b/.test(key)) {
+    pushPlace(hits, { numbers: [8], pinKey: '8', stem: 'khayaban e khalid' });
+  }
+  if (/\bd\s*cutting\b/.test(key) || /\bzone\s*[a-e]\b/.test(key) || /\b[a-e]\s+zone\b/.test(key)) {
+    pushPlace(hits, { numbers: [8], pinKey: '8', stem: 'zone' });
+  }
+  if (/\bdha\s+(?:viii|8)\b/.test(key)) pushPlace(hits, { numbers: [8], pinKey: '8', stem: 'dha 8' });
+  if (khayabanSeher) pushPlace(hits, { numbers: [6], pinKey: '6', stem: 'khayaban e seher' });
+  if (khayabanTariq) pushPlace(hits, { numbers: [6], pinKey: '6', stem: 'khayaban e tariq' });
+  return hits;
+}
+
+function meaningfulPlaces(hits) {
+  const commercials = hits.filter((hit) => !ROAD_STEMS.has(hit.stem));
+  return commercials.length ? commercials : hits;
+}
+
+/**
+ * The one polygon a named place belongs to.
+ * The commercial on the area line wins over a road, a footer address, or a written phase.
+ * A numbered commercial street does not, and neither does a landmark after "near".
+ * Two commercials in different phases are left alone. Bare Ittehad with Phase 7 is the khayaban.
+ */
+function polygonPlace(row) {
+  if (!row || row.is_property === false) return null;
+  if (murtazaPlacePhase(row) === 8) return null;
+  const fields = [row.area, row.vicinity, row.location_text, row.street_text];
+  const primary = meaningfulPlaces([row.area, row.location_text].flatMap((field) => placesIn(field)));
+  const secondary = meaningfulPlaces([row.vicinity, row.street_text].flatMap((field) => placesIn(field)));
+  let hits = primary;
+  const primaryIsRoad = primary.length > 0 && primary.every((hit) => ROAD_STEMS.has(hit.stem));
+  const secondaryCommercial = secondary.filter((hit) => !ROAD_STEMS.has(hit.stem));
+  if (!primary.length || (primaryIsRoad && secondaryCommercial.length)) hits = secondaryCommercial.length ? secondaryCommercial : secondary;
+  const phases = [...new Set(hits.map((hit) => hit.numbers[0]))];
+  if (phases.length !== 1) return null;
+  const stated = statedPhasesIn(fields.filter(Boolean).join(' '));
+  const onlyIttehadRoad = hits.length > 0 && hits.every((hit) => hit.stem === 'ittehad');
+  if (onlyIttehadRoad && stated.includes(7) && !stated.includes(6)) return null;
+  return { phase: phases[0], stem: hits[0].stem, pinKey: hits[0].pinKey };
+}
+
+function listingMentionsPlace(row, place) {
+  if (!place) return false;
+  const own = meaningfulPlaces([row?.area, row?.location_text, row?.listing_excerpt, row?.summary].flatMap((field) => placesIn(field)));
+  if (own.some((hit) => samePlace(hit, place))) return true;
+  const primary = meaningfulPlaces([row?.area, row?.location_text].flatMap((field) => placesIn(field)));
+  if (primary.length && !primary.some((hit) => samePlace(hit, place))) return false;
+  const vicinity = meaningfulPlaces([row?.vicinity, row?.street_text].flatMap((field) => placesIn(field)));
+  return vicinity.some((hit) => samePlace(hit, place));
+}
+
 function matchPlace(key) {
+  const place = matchPlaceCore(key);
+  if (place && isLooseLandmark(key, place.stem)) return null;
+  return place;
+}
+
+function matchPlaceCore(key) {
   if (!key) return null;
   const numbered = key.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+commercial\b/);
   if (numbered) {
@@ -373,6 +494,12 @@ function assignTerritory(row) {
   if (murtazaPlacePhase(row) === 8) {
     const pin = pinFor('murtaza', '8', fold(row.area || row.vicinity || row.location_text || 'murtaza'));
     return { phases: [8], lat: pin.lat, lng: pin.lng, source: 'area' };
+  }
+  const pinned = polygonPlace(row);
+  if (pinned) {
+    const salt = fold(row.area || row.vicinity || row.location_text || pinned.stem);
+    const pin = pinFor(pinned.stem, pinned.pinKey, salt);
+    return { phases: [pinned.phase], lat: pin.lat, lng: pin.lng, source: 'area' };
   }
   const written = [];
   for (const field of fieldsOf(row)) {
@@ -602,6 +729,12 @@ function isDhaCityListing(row) {
 function isBahriaTownListing(row) {
   const text = societyText(row);
   if (/\b(?:bahria\s+town|\bbtk\b|precincts?|bahria\s+heights?)\b/i.test(text)) return true;
+  // P8 is a precinct. Phase 8 / Ph 8 on the same place line stays DHA.
+  const place = fieldsOf(row).join(' ');
+  if (/(?:^|[^A-Za-z])p(?!h)[\.\-\s]?\d{1,2}[a-z]?\b/i.test(place)
+    && !/\b(?:phase|pahse|phse|fase|ph)\s*(?:[ivxlcdm]{1,6}|\d{1,2})\b/i.test(place)) {
+    return true;
+  }
   if (/\bphase\s*(?:9|1\d)[a-z]\b/i.test(text)) return true;
   const towerText = [row?.area, row?.vicinity, row?.location_text, row?.street_text, String(row?.listing_excerpt || '').slice(0, 180)]
     .filter(Boolean)
@@ -653,6 +786,7 @@ function isOutsideDhaNeighborhood(row) {
     if (!dhaPhase) return true;
   }
   if (/\bphase\s*(?:1[3-9]|[2-9]\d)\b/i.test(text) && !statedPhasesIn(text).some((n) => n >= 1 && n <= 12)) return true;
+  if (/\b(?:lahore|islamabad|rawalpindi)\b/i.test(text) && !/\bkarachi\b/i.test(text)) return true;
   return false;
 }
 
@@ -745,9 +879,102 @@ async function phaseFromEarlierListings(db, row) {
   return true;
 }
 
+function stripWrongPhase(text, phase) {
+  const source = String(text || '');
+  if (!source || phase == null) return source.trim();
+  if (/\b(?:phase|pahse|phse|fase|ph)[\s-]*\d{1,2}\s*(?:to|and|-|\/)\s*/i.test(source)) return source.trim();
+  return source
+    .replace(/\b(?:phase|pahse|phse|fase|ph)[\s-]*(?:\d{1,2}|xii|xi|ix|viii|vii|vi|iv|v|iii|ii|i|twelve|eleven|ten|nine|eight|seven|six|five|four|three|two|one)\b/gi, (full) => {
+      const nums = statedPhasesIn(full);
+      return nums.length === 1 && nums[0] !== Number(phase) ? ' ' : full;
+    })
+    .replace(/\s+,/g, ',')
+    .replace(/,\s*,/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^,+|,+$/g, '')
+    .trim();
+}
+
+function scrubVicinity(row, pinned) {
+  const excerpt = fold(`${row.listing_excerpt || ''} ${row.summary || ''}`);
+  const parts = String(row.vicinity || '').split(/\s*,\s*/).map((part) => part.trim()).filter(Boolean);
+  const kept = [];
+  for (const part of parts) {
+    const hits = placesIn(part);
+    const foreign = hits.filter((hit) => !ROAD_STEMS.has(hit.stem) && !samePlace(hit, pinned));
+    const stated = statedPhasesIn(part).filter((n) => n !== pinned.phase);
+    const folded = fold(part);
+    const inExcerpt = folded && (excerpt.includes(folded) || excerpt.includes(fold(stripPhaseWords(part))));
+    if (foreign.length && !inExcerpt) continue;
+    if (!hits.length && stated.length && !inExcerpt) continue;
+    const cleaned = stripWrongPhase(part, pinned.phase);
+    if (cleaned) kept.push(cleaned);
+  }
+  return kept.join(', ');
+}
+
+function scrubPlaceTags(row) {
+  if (!Array.isArray(row.place_tags) || !row.place_tags.length) return false;
+  const phase = row.phase == null || row.phase === '' ? null : Number(row.phase);
+  const next = row.place_tags.filter((tag) => {
+    const stated = statedPhasesIn(tag);
+    if (stated.length) return phase == null || stated.every((n) => n === phase);
+    const hits = placesIn(tag);
+    if (!hits.length) return true;
+    return hits.some((hit) => listingMentionsPlace(row, hit));
+  });
+  if (next.length === row.place_tags.length && next.every((tag, index) => tag === row.place_tags[index])) return false;
+  row.place_tags = next;
+  return true;
+}
+
+/** Drop a footer address and a phase label that the listing text does not say. */
+function alignListingPlace(row) {
+  let changed = false;
+  const pinned = murtazaPlacePhase(row) === 8
+    ? { phase: 8, stem: 'murtaza', pinKey: '8' }
+    : polygonPlace(row);
+  if (pinned) {
+    const areaHits = placesIn(row.area);
+    const areaSaysPlace = areaHits.some((hit) => samePlace(hit, pinned));
+    const areaPhase = statedPhasesIn(row.area);
+    const areaConflicts = areaPhase.length > 0 && !areaPhase.includes(pinned.phase) && !areaSaysPlace;
+    if (areaConflicts) {
+      const location = String(row.location_text || '').trim();
+      const locationRow = { ...row, area: location, vicinity: '', location_text: '', street_text: '' };
+      if (location && listingMentionsPlace(locationRow, pinned)) {
+        row.area = location;
+        changed = true;
+      }
+    } else if (areaSaysPlace) {
+      const stripped = stripWrongPhase(row.area, pinned.phase);
+      if (stripped && stripped !== String(row.area || '').trim()) {
+        row.area = stripped;
+        changed = true;
+      }
+    }
+    if (row.vicinity) {
+      const next = scrubVicinity(row, pinned);
+      if (next !== String(row.vicinity).trim()) {
+        row.vicinity = next || null;
+        changed = true;
+      }
+    }
+  }
+  if (scrubPlaceTags(row)) changed = true;
+  return changed;
+}
+
 /** A known place name sets the one phase. A street-only scrap does not. */
 function applyKnownAreaPhase(row) {
   if (!row || row.is_property === false) return false;
+  const phaseChanged = applyPinnedPhase(row);
+  const textChanged = alignListingPlace(row);
+  return phaseChanged || textChanged;
+}
+
+function applyPinnedPhase(row) {
   if (conflictingPlacePhases(row)) {
     const phase = row.phase == null || row.phase === '' ? null : Number(row.phase);
     const marks = Array.isArray(row.phase_marks) ? row.phase_marks : [];
@@ -766,6 +993,24 @@ function applyKnownAreaPhase(row) {
     row.phase = 8;
     row.phase_max = 8;
     row.phase_marks = [8];
+    return true;
+  }
+  const pinned = polygonPlace(row);
+  if (pinned) {
+    const current = row.phase == null || row.phase === '' ? null : Number(row.phase);
+    const marks = Array.isArray(row.phase_marks) ? row.phase_marks.map(Number) : [];
+    const maxOk = row.phase_max == null || row.phase_max === '' || Number(row.phase_max) === pinned.phase;
+    const marksOk = marks.length === 1 && marks[0] === pinned.phase;
+    if (current === pinned.phase && maxOk && marksOk) return false;
+    row.phase = pinned.phase;
+    row.phase_max = pinned.phase;
+    row.phase_marks = [pinned.phase];
+    const salt = fold(row.area || row.vicinity || row.location_text || pinned.stem);
+    const pin = pinFor(pinned.stem, pinned.pinKey, salt);
+    if (pin.lat != null && pin.lng != null) {
+      row.geo_lat = pin.lat;
+      row.geo_lng = pin.lng;
+    }
     return true;
   }
   const written = writtenPhase(row);
@@ -972,6 +1217,8 @@ module.exports = {
   learnedPhasesFor,
   rememberPin,
   murtazaPlacePhase,
+  polygonPlace,
+  listingMentionsPlace,
   isDhaCityListing,
   isBahriaTownListing,
   isCliftonNeighborhood,

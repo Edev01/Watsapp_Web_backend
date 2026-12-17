@@ -7,6 +7,9 @@ const {
   interpretBtkSearch,
   applyBtkListing,
   inferredYardages,
+  listingPrecincts,
+  btkSearchKeeps,
+  hasPrecinctMarker,
 } = require('../ai/btkPrecincts');
 
 test('Pr 8 is a precinct code', () => {
@@ -149,6 +152,49 @@ test('Bahria Rwp and Khayaban-e-Bahria are not BTK', () => {
     place_tags: [],
   }, 'For Sale Bahria Rwp Sector F3');
   assert.equal(row.phase, 3);
+});
+
+test('Phase 8 and P8 are different searches', () => {
+  assert.equal(hasPrecinctMarker('Phase 8'), false);
+  assert.equal(hasPrecinctMarker('Ph 8'), false);
+  assert.equal(hasPrecinctMarker('DHA Phase 8'), false);
+  assert.equal(hasPrecinctMarker('P8'), true);
+  assert.equal(hasPrecinctMarker('P10A'), true);
+  assert.equal(hasPrecinctMarker('Precinct 8'), true);
+  assert.deepEqual(parsePrecincts('Phase 8'), []);
+  assert.deepEqual(parsePrecincts('Ph 8'), []);
+  assert.deepEqual(parsePrecincts('P8'), ['8']);
+
+  const phaseCard = {
+    is_property: true,
+    phase: 8,
+    area: 'DHA Phase 8',
+    vicinity: 'Khayaban-e-Qasim',
+    listing_excerpt: 'P8 plot also mentioned in the broadcast',
+  };
+  const precinctCard = {
+    is_property: true,
+    phase: null,
+    area: 'Bahria Town Karachi',
+    vicinity: 'Precinct 8',
+    listing_excerpt: '500 yards west open',
+  };
+  assert.deepEqual(listingPrecincts(phaseCard), []);
+  assert.deepEqual(listingPrecincts(precinctCard), ['8']);
+  const precinctSearch = { regionMode: 'btk-parent', precinct: '8', btkPrecincts: ['8'] };
+  assert.equal(btkSearchKeeps(phaseCard, precinctSearch), false);
+  assert.equal(btkSearchKeeps(precinctCard, precinctSearch), true);
+  assert.equal(btkSearchKeeps(precinctCard, { regionMode: 'btk-parent', precinct: '10', btkPrecincts: ['10A', '10B'] }), false);
+  const wrongLocation = {
+    is_property: true,
+    area: 'Bahria Town Karachi',
+    vicinity: 'Precinct 19',
+    location_text: 'P8 Villa',
+    place_tags: ['Bahria Town Karachi', 'BTK', 'Precinct 19', 'P19'],
+    listing_excerpt: '6 Bedroom, 10kv Solar install',
+  };
+  assert.deepEqual(listingPrecincts(wrongLocation), ['19']);
+  assert.equal(btkSearchKeeps(wrongLocation, precinctSearch), false);
 });
 
 test('BTK search chips include precincts', () => {
