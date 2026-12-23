@@ -678,12 +678,19 @@ function phaseAmountToken(text, index, token) {
   return false;
 }
 
+function phaseStreetOrOrdinal(text, index, token) {
+  const after = String(text || '').slice(index + String(token || '').length);
+  if (/^(?:st|nd|rd|th)\b/i.test(after)) return true;
+  if (/^\s*(?:commercial|comm|com|street|st|floor|fl)\b/i.test(after)) return true;
+  return false;
+}
+
 function mentionedPhaseNumbers(text) {
   const found = new Set();
   const raw = String(text || '');
   const token = '(?:[0-9]{1,2}|viii|vii|iii|xii|xi|ix|vi|iv|ii|x|v|i|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
   const re = new RegExp(
-    `(^|[^a-z0-9])(?:phase|pahse|phse|fase|ph)[\\s-]*(${token})((?:\\s*(?:to|and|or|&|/|,|-|\\.)\\s*(?:(?:phase|pahse|phse|fase|ph)[\\s-]*)?${token})*)`,
+    `(^|[^a-z0-9])(?:phase|pahse|phse|fase|ph)[\\s-]*(${token})(?![a-z0-9])((?:\\s*(?:to|and|or|&|/|,|-|\\.)\\s*(?:(?:phase|pahse|phse|fase|ph)[\\s-]*)?${token}(?![a-z0-9]))*)`,
     'gi'
   );
   let match;
@@ -693,17 +700,21 @@ function mentionedPhaseNumbers(text) {
     const startAt = match.index + match[0].indexOf(match[2]);
     if (phaseAmountToken(raw, startAt, match[2])) continue;
     if (bedroomAfter(raw, startAt + String(match[2]).length)) continue;
+    if (phaseStreetOrOrdinal(raw, startAt, match[2])) continue;
     found.add(start);
     const tail = String(match[3] || '');
     if (!tail) continue;
     if (bedroomAfter(raw, match.index + match[0].length)) continue;
     const nums = [];
-    const tailRe = new RegExp(token, 'gi');
+    const tailRe = new RegExp(`(^|[^a-z0-9])(${token})(?![a-z0-9])`, 'gi');
     const tailStart = match.index + match[0].length - tail.length;
     let tailMatch;
     while ((tailMatch = tailRe.exec(tail))) {
-      if (phaseAmountToken(raw, tailStart + tailMatch.index, tailMatch[0])) continue;
-      const n = phaseTokenNumber(tailMatch[0]);
+      const tok = tailMatch[2];
+      const at = tailStart + tailMatch.index + tailMatch[1].length;
+      if (phaseAmountToken(raw, at, tok)) continue;
+      if (phaseStreetOrOrdinal(raw, at, tok)) continue;
+      const n = phaseTokenNumber(tok);
       if (n) nums.push({ n, end: tailMatch.index + tailMatch[0].length });
     }
     if (!nums.length) continue;
@@ -757,7 +768,7 @@ function listedPhaseSearchKeeps(row, wanted) {
   if (listingMentionsWantedPhase(row, wanted)) return true;
   if (isCliftonNeighborhood(row)) return false;
   const place = listingPhaseMentionText(row);
-  if (/\b(?:emaar|oceanfront|creek\s+vista)\b/i.test(place)) return false;
+  if (Number(wanted) !== 8 && /\b(?:emaar|oceanfront|creek\s+vista)\b/i.test(place)) return false;
   if (listingInPhaseAreas(row, wanted) && !listingMentionsOtherPhase(row, wanted)) return true;
   return false;
 }

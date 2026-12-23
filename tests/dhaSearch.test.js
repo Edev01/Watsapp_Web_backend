@@ -8,6 +8,7 @@ test('bare dha is every DHA listing, not a phase', () => {
   assert.equal(interpretDhaSearch('dha').kind, 'dha-all');
   assert.equal(interpretDhaSearch('Defence').kind, 'dha-all');
   assert.equal(interpretDhaSearch('dha karachi').kind, 'dha-all');
+  assert.equal(interpretDhaSearch('dha bukhari').kind, 'area');
 });
 
 test('an area search does not pull a different phase or the khayaban twin', () => {
@@ -142,16 +143,17 @@ test('seher commercial prefers Seher Commercial Area over a Bukhari pin', () => 
 test('murtaza lane stays in phase 8 when the stored phase is 5', () => {
   const stored = { phase: 5, phase_marks: [5], area: 'Murtaza Lane 3', vicinity: '' };
   assert.equal(phaseSearchKeeps(stored, 5, ['Badar Commercial']), false);
-  assert.equal(phaseSearchKeeps(stored, 8, ['Badar Commercial']), true);
+  assert.equal(phaseSearchKeeps(stored, 8, ['Badar Commercial']), false);
   const written = { phase: 6, area: 'Murtaza Commercial', vicinity: 'Phase 6' };
   assert.equal(phaseSearchKeeps(written, 6, []), true);
-  assert.equal(phaseSearchKeeps(written, 8, []), true);
+  assert.equal(phaseSearchKeeps(written, 8, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'Murtaza Commercial', vicinity: '' }, 8, []), true);
   const near = { phase: null, phase_marks: [2], vicinity: 'Murtaza Lane 2, Near to Shaheen' };
   assert.equal(phaseSearchKeeps(near, 2, []), false);
   assert.equal(phaseSearchKeeps(near, 5, []), false);
-  assert.equal(phaseSearchKeeps(near, 8, []), true);
+  assert.equal(phaseSearchKeeps(near, 8, []), false);
   const both = { phase: 6, vicinity: 'Bukhari Commercial, Murtaza Commercial' };
-  assert.equal(phaseSearchKeeps(both, 8, []), false);
+  assert.equal(phaseSearchKeeps(both, 8, []), true);
   assert.equal(phaseSearchKeeps(both, 6, []), true);
 });
 
@@ -323,7 +325,8 @@ test('phase 5 search drops other societies and unnamed scraps', () => {
   rememberPin('aa beachfront', 67.06647, 24.78668, [8]);
   assert.deepEqual(areaOnlyPhases({ area: 'AA Beachfront', phase: 2 }), [8]);
   assert.equal(phaseSearchKeeps({ area: 'AA Beachfront', phase: 2 }, 2, []), false);
-  assert.equal(phaseSearchKeeps({ area: 'AA Beachfront', phase: 8 }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'AA Beachfront', phase: 8 }, 8, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'AA Beachfront', phase: 8, listing_excerpt: 'DHA Phase 8' }, 8, []), true);
   assert.equal(phaseSearchKeeps({ phase: null, area: 'DHA', vicinity: '' }, 6, []), false);
   assert.equal(phaseSearchKeeps({ phase: 6, area: 'Rahat Commercial', vicinity: '' }, 2, ['Rahat Commercial', 'Bukhari']), false);
 });
@@ -375,7 +378,7 @@ test('written phase, peninsula, towers, and city sectors stay in their own searc
   assert.equal(phaseSearchKeeps({ phase: 6, area: 'Phase 7', vicinity: 'Main Shahbaz' }, 6, []), false);
   assert.equal(phaseSearchKeeps({ phase: 6, area: 'Phase 7', vicinity: 'Main Shahbaz' }, 7, []), true);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA Phase VIII', vicinity: 'Saba Avenue' }, 5, []), false);
-  assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA Phase VIII', vicinity: 'Saba Avenue' }, 8, []), false);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'DHA Phase VIII', vicinity: 'Saba Avenue' }, 8, []), true);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'Phase 6 and 8', vicinity: '' }, 5, []), false);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'Phase 6 and 8', vicinity: '' }, 6, []), true);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'Phase 6 and 8', vicinity: '' }, 8, []), true);
@@ -385,12 +388,22 @@ test('written phase, peninsula, towers, and city sectors stay in their own searc
   assert.equal(phaseSearchKeeps({ phase: null, phase_marks: [6], area: 'Panasula' }, 6, []), false);
   assert.equal(phaseSearchKeeps({ phase: null, phase_marks: [6], area: 'Panasula' }, 8, []), true);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'Usman', listing_excerpt: 'Near beech avenue' }, 5, []), false);
-  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Usman', listing_excerpt: 'Near beech avenue' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 5, area: 'Usman', listing_excerpt: 'Near beech avenue' }, 8, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'Beach Avenue', vicinity: '' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Costal Avenue', vicinity: '' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Khyaban E Qasim', vicinity: '' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Zone D', vicinity: 'DHA' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Creek Vista', vicinity: '', property_type: 'Plot' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Emaar Pakistan', vicinity: '' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'HMR', vicinity: '' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'The Arkadians', vicinity: '' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'DHA', listing_excerpt: 'House for sale Phase VIII' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 8, area: 'Rahat Commercial', vicinity: '' }, 8, []), false);
   assert.equal(phaseSearchKeeps({ phase: null, area: 'Tower 8 Ground Floor' }, 6, []), false);
   assert.equal(phaseSearchKeeps({ phase: 5, area: 'Tower 16', vicinity: 'Tower 17 facing' }, 5, []), false);
   assert.equal(phaseSearchKeeps({ phase: null, area: 'SECTOR 7C' }, 5, []), false);
   assert.equal(phaseSearchKeeps({ phase: 8, area: 'Rahat Commercial', vicinity: '' }, 6, []), true);
-  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Murtaza Commercial', vicinity: 'Phase 6' }, 8, []), true);
+  assert.equal(phaseSearchKeeps({ phase: 6, area: 'Murtaza Commercial', vicinity: 'Phase 6' }, 8, []), false);
   assert.equal(phaseSearchKeeps({ phase: 6, area: 'Murtaza Commercial', vicinity: 'Phase 6' }, 6, []), true);
 });
 
@@ -723,9 +736,23 @@ test('listed phase search keeps given areas and listings that mention that phase
   assert.equal(phaseSearchKeeps({ area: 'B Market', vicinity: '' }, 2, []), true);
   assert.equal(phaseSearchKeeps({ area: 'DHA City Karachi', vicinity: 'B Market' }, 2, []), false);
   assert.equal(phaseSearchKeeps({ area: 'Rahat Commercial', vicinity: '' }, 2, []), false);
-  assert.equal(phaseSearchKeeps({ area: 'Gizri', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Gizri Avenue', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Gizri Ave', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Gizri Boulevard Road', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Gizri', vicinity: '' }, 4, []), false);
   assert.equal(phaseSearchKeeps({ area: 'Golf Course Road', vicinity: 'DHA' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Gold Course Road 2', vicinity: '' }, 4, []), true);
   assert.equal(phaseSearchKeeps({ area: 'Nisar Shaheed Park', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Nishar Shaheed Park Road', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Phase 4 Commercial', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: '9th Commercial Street', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Commercial Street 5', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: '10 Commercial Street', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'Badar Commercial Street 7', vicinity: '' }, 4, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'N Street', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'M St', vicinity: '' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ area: 'DHA Phase 8 Zone D', vicinity: '37th street n Ghalib Corner' }, 4, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'DHA', listing_excerpt: 'Flat for sale Phase IV' }, 4, []), true);
   assert.equal(phaseSearchKeeps({ area: 'Khy Momin', vicinity: '' }, 5, []), true);
   assert.equal(phaseSearchKeeps({ area: 'khyban e momin', vicinity: '' }, 5, []), true);
   assert.equal(phaseSearchKeeps({ area: 'Toheed Comm', vicinity: '' }, 5, []), true);
@@ -761,6 +788,10 @@ test('listed phase search keeps given areas and listings that mention that phase
   assert.equal(phaseSearchKeeps({ area: 'DHA', vicinity: 'Phase 3, Sector B, Street 63', listing_excerpt: 'Dha 3 Sector B 10 marla' }, 3, []), false);
   assert.equal(phaseSearchKeeps({ area: 'DHA Phase 8', summary: 'Office floor for rent in DHA Phase 8, 1,020 Sq. Ft.' }, 1, []), false);
   assert.equal(phaseSearchKeeps({ area: 'DHA Phase 8', summary: 'Office floor for rent in DHA Phase 8, 1,020 Sq. Ft.' }, 2, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'DHA', vicinity: 'Phase 6, 8th Street', listing_excerpt: 'DHA Phase 6 8th Street' }, 8, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'DHA', vicinity: 'Phase 4, 11 Commercial Street', listing_excerpt: 'DHA Phase 4 - 11 commercial street' }, 8, []), false);
+  assert.equal(phaseSearchKeeps({ area: 'DHA', vicinity: 'Phase 4, 11 Commercial Street', listing_excerpt: 'DHA Phase 4 - 11 commercial street' }, 4, []), true);
+  assert.equal(phaseSearchKeeps({ listing_excerpt: 'Required in DHA phase 2-8' }, 8, []), true);
   assert.equal(phaseSearchKeeps({ listing_excerpt: 'DHA PHASE 8, 1,000 Sq. Yards, 5 Bedrooms' }, 1, []), false);
   assert.equal(phaseSearchKeeps({ listing_excerpt: 'Phase 1, 2, 4, 6' }, 2, []), true);
   assert.equal(phaseSearchKeeps({ area: 'Commercial', vicinity: 'Khayaban-e-Seher', location_text: 'Commercial' }, 7, []), false);
