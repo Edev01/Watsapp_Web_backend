@@ -1,0 +1,104 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "APARTMENT FOR SALE In A Brand New Building 1050 + 1050 Square feet Jori Available Of 2 BED DD AT DHA PHASE 2 EXTENSION SUNSET LANE PARK FACING ENTRANCE 1st floor each apartment demand 2.50 and full floor demand 5 CR",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 2 Extension, Sunset Lane",
+        "phase": 2,
+        "place_tags": [
+          "Defence Phase 2 Extension",
+          "Sunset Lane"
+        ],
+        "location_text": "Defence",
+        "street_text": "Sunset Lane",
+        "size": "1050 + 1050 Square feet",
+        "size_value": 2100,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": "demand 2.50 and full floor demand 5 CR",
+        "price_value": 25000000,
+        "price_min": 25000000,
+        "price_max": 50000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03253435632"
+        ],
+        "agent_name": "Simon Victor",
+        "summary": "Brand new apartments for sale in DHA Phase 2 Extension",
+        "confidence": 0.9
+      },
+      {
+        "listing_excerpt": "2Nd floor each apartment demand 2.45 ony one apartment available of 2nd floor",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 2 Extension, Sunset Lane",
+        "phase": 2,
+        "place_tags": [
+          "Defence Phase 2 Extension",
+          "Sunset Lane"
+        ],
+        "location_text": "Defence",
+        "street_text": "Sunset Lane",
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "demand 2.45",
+        "price_value": 24500000,
+        "price_min": 24500000,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03253435632"
+        ],
+        "agent_name": "Simon Victor",
+        "summary": "Apartment available on 2nd floor in DHA Phase 2 Extension",
+        "confidence": 0.9
+      },
+      {
+        "listing_excerpt": "3rd floor each apartment demand 2.40 Full floor demand 4.80",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 2 Extension, Sunset Lane",
+        "phase": 2,
+        "place_tags": [
+          "Defence Phase 2 Extension",
+          "Sunset Lane"
+        ],
+        "location_text": "Defence",
+        "street_text": "Sunset Lane",
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "3rd floor each apartment demand 2.40 Full floor demand 4.80",
+        "price_value": 24000000,
+        "price_min": 24000000,
+        "price_max": 48000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03253435632"
+        ],
+        "agent_name": "Simon Victor",
+        "summary": "Apartments available on 3rd floor in DHA Phase 2 Extension",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "APARTMENT FOR SALE \nIn A Brand New Building \n1050 + 1050 Square feet Jori Available \nOf 2 BED DD \nAT DHA PHASE 2 EXTENSION SUNSET LANE \nPARK FACING ENTRANCE \n1st floor each apartment demand 2.50 and full floor demand 5 CR \n2Nd floor each apartment demand 2.45 ony one apartment available of 2nd floor \n3rd floor each apartment demand 2.40\nFull floor demand 4.80\nA Sarmaya Property \nSimon Victor \n03253435632"
+}

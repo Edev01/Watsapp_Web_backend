@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "🏢 APARTMENT FOR SALE \n📍 Anum Arcade, 31-C, \n4th Floor with LIFT \nDHA Phase II Extension, Sunset Lane\n🛏️ 3 Bed + Drawing & Dining \n💰 Demand: PKR 2.20 Crore",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "Anum Arcade",
+        "vicinity": "DHA Phase 2 Extension, Sunset Lane",
+        "phase": 2,
+        "place_tags": [
+          "DHA Phase 2 Extension",
+          "Sunset Lane"
+        ],
+        "location_text": "Anum Arcade",
+        "street_text": "Sunset Lane",
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "PKR 2.20 Crore",
+        "price_value": 22000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03302079555"
+        ],
+        "agent_name": "Anum Builders",
+        "summary": "Apartment for sale in DHA Phase 2 Extension",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "🏢 APARTMENT FOR SALE \n📍 Anum Arcade, 31-C, \n4th Floor with LIFT \nDHA Phase II Extension, Sunset Lane\n🛏️ 3 Bed + Drawing & Dining \n💰 Demand: PKR 2.20 Crore\n\n📅 Visits: Saturday & Sunday (by appointment)\n\n03302079555"
+}

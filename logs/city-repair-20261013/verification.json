@@ -1,0 +1,199 @@
+{
+  "summary": {
+    "userId": 4,
+    "model": "openai/gpt-4o-mini",
+    "total": 73,
+    "ok": 73,
+    "failed": 0,
+    "remaining": 0,
+    "stopReason": "finished",
+    "failures": [],
+    "finishedAt": "2026-10-13T09:49:35.571Z"
+  },
+  "originalCards": 73,
+  "currentCards": 122,
+  "changedCities": 67,
+  "counts": {
+    "(not stated)": 97,
+    "Lahore": 7,
+    "Rawalpindi": 18
+  },
+  "modelCounts": {
+    "openai/gpt-4o-mini": 122
+  },
+  "missing": [],
+  "metadataChanged": [],
+  "stillLegacy": [],
+  "unsupportedCities": [],
+  "otherCities": [
+    {
+      "id": 769,
+      "messageId": 789,
+      "city": "Lahore",
+      "explicit": true
+    },
+    {
+      "id": 33536,
+      "messageId": 4567,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 33554,
+      "messageId": 4570,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 33565,
+      "messageId": 4580,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 33570,
+      "messageId": 4597,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 34846,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36770,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36771,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36772,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36773,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36774,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36775,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36776,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36777,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36778,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36779,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36780,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36781,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36782,
+      "messageId": 12203,
+      "city": "Rawalpindi",
+      "explicit": true
+    },
+    {
+      "id": 36784,
+      "messageId": 789,
+      "city": "Lahore",
+      "explicit": true
+    },
+    {
+      "id": 36785,
+      "messageId": 789,
+      "city": "Lahore",
+      "explicit": true
+    },
+    {
+      "id": 36786,
+      "messageId": 789,
+      "city": "Lahore",
+      "explicit": true
+    },
+    {
+      "id": 36787,
+      "messageId": 789,
+      "city": "Lahore",
+      "explicit": true
+    },
+    {
+      "id": 36788,
+      "messageId": 789,
+      "city": "Lahore",
+      "explicit": true
+    },
+    {
+      "id": 36789,
+      "messageId": 789,
+      "city": "Lahore",
+      "explicit": true
+    }
+  ],
+  "refs": {
+    "favourites": {
+      "before": 0,
+      "after": 0,
+      "unchanged": true
+    },
+    "comments": {
+      "before": 0,
+      "after": 0,
+      "unchanged": true
+    }
+  },
+  "scope": {
+    "outsideCardsBefore": 1751,
+    "outsideCardsAfter": 1758,
+    "outsideChanged": [],
+    "wrongOwners": [],
+    "additionalTargets": []
+  }
+}

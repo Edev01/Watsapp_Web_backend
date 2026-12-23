@@ -1,0 +1,221 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "T-1214@700 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Lahore",
+        "area": "DHA",
+        "vicinity": "Phase 8",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "700 Lac",
+        "price_value": 70000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": null,
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "T-1520@735 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Lahore",
+        "area": "DHA",
+        "vicinity": "Phase 8",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "735 Lac",
+        "price_value": 73500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": null,
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "T-740@550 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Lahore",
+        "area": "DHA",
+        "vicinity": "Phase 8",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "550 Lac",
+        "price_value": 55000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": null,
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "T-713+14@1090 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Lahore",
+        "area": "DHA",
+        "vicinity": "Phase 8",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "1090 Lac",
+        "price_value": 109000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": null,
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "T-688@455 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Lahore",
+        "area": "DHA",
+        "vicinity": "Phase 8",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "455 Lac",
+        "price_value": 45500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": null,
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "T-328@990 Lac 33Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Lahore",
+        "area": "DHA",
+        "vicinity": "Phase 8",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "33 Marla",
+        "size_value": 33,
+        "size_unit": "MARLA",
+        "price": "990 Lac",
+        "price_value": 99000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": null,
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "T-311@525 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Lahore",
+        "area": "DHA",
+        "vicinity": "Phase 8",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "525 Lac",
+        "price_value": 52500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": null,
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "DHA Lahore PHASE 8\nAll Plots'With Owner meeting\n\nT-1214@700 Lac\nT-1520@735 Lac\nT-740@550 Lac\nT-713+14@1090 Lac\nT-688@455 Lac\nT-328@990 Lac 33Marla\nT-311@525 Lac\n\nImran Arshad\nCall&Whatsapp\n0321-4178326"
+}

@@ -1,0 +1,40 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Required \nDHA CITY\n125 YARDS SECTOR 6G \nGOOD LOCATION PLOT\n1400 series or 1500 series near 120ft wide road",
+        "kind": "REQUIREMENT",
+        "purpose": "null",
+        "property_type": "PLOT",
+        "city": "Karachi",
+        "area": "DHA",
+        "vicinity": "Sector 6G",
+        "phase": null,
+        "place_tags": [
+          "DHA",
+          "Sector 6G"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "125 YARDS",
+        "size_value": 125,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [],
+        "agent_name": "Raj Parvez",
+        "summary": "Looking for a plot in DHA City",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Required \nDHA CITY\n125 YARDS SECTOR 6G \nGOOD LOCATION PLOT\n1400 series or 1500 series near 120ft wide road"
+}

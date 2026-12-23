@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Sector M 1 Kanal...Hot 🤝 Deal ...Top Location 150 Fit Road 🛣️ Front Confirm Plot Available 💯.....",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Sector M",
+        "phase": null,
+        "place_tags": [
+          "Sector M"
+        ],
+        "location_text": null,
+        "street_text": "150 Fit Road",
+        "size": "1 Kanal",
+        "size_value": 1,
+        "size_unit": "KANAL",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0321 8384559"
+        ],
+        "agent_name": "Malik Raees",
+        "summary": "Confirm plot available in Sector M",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Sector M 1 Kanal...Hot 🤝 Deal ...Top Location 150 Fit Road 🛣️ Front Confirm Plot Available 💯.....Malik Raees...0321 8384559"
+}

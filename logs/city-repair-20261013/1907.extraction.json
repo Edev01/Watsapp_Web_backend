@@ -1,0 +1,44 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "🔥 OFFER PLOT FOR SALE\n\n📍 DHA Phase 8 – Zone E\n📐 800 Yards\n💰 Demand: On Call\n📞 Hanzala Imran – Realtor\n📱 0324-0883213 | 0332-7989103",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 8, Zone E",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8",
+          "Zone E"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "800 Yards",
+        "size_value": 800,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "On Call",
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "ON_CALL",
+        "contact_numbers": [
+          "0324-0883213",
+          "0332-7989103"
+        ],
+        "agent_name": "Hanzala Imran",
+        "summary": "Plot for sale in DHA Phase 8 – Zone E",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "🔥 OFFER PLOT FOR SALE\n\n📍 DHA Phase 8 – Zone E\n📐 800 Yards\n📌 Plot No: \n\n💰 Demand: On Call\n\n📞 Hanzala Imran – Realtor\n📱 0324-0883213 | 0332-7989103"
+}

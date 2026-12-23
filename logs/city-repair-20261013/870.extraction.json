@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "100Yrds double story bungalow for sell in dha phase 7 EXT Near by Fatima masjid 1+3 bedrooms with attached washroom drawing tv lounge and sitting area Two sides cornor Well and maintain bungalow Solid construction Owner build Peaceful environment and prime location Very secure area not busy road Demand:5 crore 50 lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 7 Extension, near Fatima Masjid",
+        "phase": 7,
+        "place_tags": [
+          "Defence Phase 7 Extension"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "100 Yrds",
+        "size_value": 100,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "Demand:5 crore 50 lac",
+        "price_value": 55000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03002138688"
+        ],
+        "agent_name": "Irfan Malik",
+        "summary": "Double story bungalow for sale in DHA Phase 7 Extension",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "100Yrds double story bungalow for sell in dha phase 7 EXT \nNear by Fatima masjid \n\n1+3 bedrooms with attached washroom drawing tv lounge and sitting area \nTwo sides cornor \n\nWell and maintain bungalow \n\nSolid construction \nOwner build \n\nPeaceful environment and prime location \nVery secure area not busy road \n\nDemand:5 crore 50 lac\n\nAhmed raza real estate \nIrfan malik \n03002138688"
+}

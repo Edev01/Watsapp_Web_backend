@@ -1,0 +1,40 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Studio apartment for sale DHA phase 6 Muslim commercial 4th floor well mentain building 450 sqft demand 70 lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "Muslim Commercial",
+        "vicinity": "Phase 6",
+        "phase": 6,
+        "place_tags": [
+          "Muslim Commercial",
+          "Phase 6"
+        ],
+        "location_text": "Muslim Commercial",
+        "street_text": null,
+        "size": "450 sqft",
+        "size_value": 450,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": "demand 70 lac",
+        "price_value": 7000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [],
+        "agent_name": "Asad Malik",
+        "summary": "Studio apartment for sale in DHA Phase 6",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Studio apartment for sale DHA phase 6 Muslim commercial 4th floor well mentain building 450 sqft demand 70 lac"
+}

@@ -1,0 +1,39 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Direct bunglow available for sale phase 7 ext 150 yards ..with full basement 1 car parking civic or corolla size 5 bed with washrooms. 2 kitchens ground 1 kitchen 1st floor 20KVA solar with Net metering daily 80 to 90 units generating 4 water bousers from dha monthly. Final 9Cr.",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 7 Extension",
+        "phase": 7,
+        "place_tags": [
+          "Phase 7 Extension"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "150 yards",
+        "size_value": 150,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "Final 9Cr.",
+        "price_value": 90000000,
+        "price_min": 90000000,
+        "price_max": 90000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [],
+        "agent_name": null,
+        "summary": "Bungalow for sale in Phase 7 Extension",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Direct bunglow availablefor sale phase 7 ext \n150 yards ..with full basement \n1 car parking civic or corolla size \n5 bed with washrooms. \n2 kitchens ground \n1 kitchen 1st floor \n20KVA solar with Net metering daily 80 to 90 units generating \n\n4 water bousers from dha monthly .\nFinal 9Cr."
+}

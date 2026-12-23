@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Shop For Sale\n\n432 Sqft, Muslim Commercial-Main Khy-Ittehad,Near Clock Tower",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "SHOP",
+        "city": null,
+        "area": "Muslim Commercial",
+        "vicinity": "Muslim Commercial, Khayaban-e-Ittehad",
+        "phase": null,
+        "place_tags": [
+          "Muslim Commercial"
+        ],
+        "location_text": "Muslim Commercial",
+        "street_text": null,
+        "size": "432 Sqft",
+        "size_value": 432,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0300-0081686"
+        ],
+        "agent_name": "ESTATE COLLECTION",
+        "summary": "Shop for sale in Muslim Commercial",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Shop For Sale\n\n432 Sqft, Muslim Commercial-Main Khy-Ittehad,Near Clock Tower\n\nIɴᴀᴍ\n0300-0081686\nESTATE COLLECTION"
+}

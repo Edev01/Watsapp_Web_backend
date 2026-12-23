@@ -148,7 +148,8 @@ function societyForms(token) {
 /** Khadda Market, Stadium Commercial, and Dalton/Delton are one Phase 5 commercial. */
 const KHADDA_NAMES = [
   'khadda market', 'khada market', 'stadium commercial', 'stadium comm',
-  'delton commercial', 'dalton commercial', 'khadda', 'khada', 'delton', 'dalton'
+  'delton commercial', 'dalton commercial', 'deltons commercial', 'daltons commercial',
+  'khadda', 'khada', 'delton', 'dalton', 'deltons', 'daltons'
 ];
 
 /** Boundary-safe "street/road 10" / "st/rd 10" (not 100, not 10th, not St 10.60 sizes). */
@@ -635,6 +636,28 @@ function rowHasPhaseRange(row) {
   return /\b(?:phase|pahse|phse|fase|ph)[\s-]*\d{1,2}\s*(?:to|and|-|\/)\s*(?:(?:phase|pahse|phse|fase|ph)[\s-]*)?\d{1,2}\b/i.test(text);
 }
 
+/**
+ * A saved phase number does not keep a named place in that phase.
+ * The listing has to be a known place of this phase, say this phase,
+ * or be a street of it. Ethad, Khy Rizwan, and Bahria Hills are not
+ * "phase 2" or "phase 6" just because that number was stored.
+ */
+function namedPlaceWithoutThisPhase(row, wanted) {
+  const blob = [row?.area, row?.vicinity, row?.location_text, row?.street_text, row?.listing_excerpt]
+    .map((part) => String(part || ''))
+    .join(' ');
+  if (textHasPhase(blob, wanted)) return false;
+  const name = `${row?.area || ''} ${row?.vicinity || ''}`.trim();
+  if (!name) return false;
+  if (/\b(?:street|st|lane|road|commercial|comm)\b/i.test(name)) return false;
+  const rest = name
+    .replace(/\b(?:dha|defence|defense|d\.?\s*h\.?\s*a\.?|phase|pahse|phse|fase|ph|and|or|to|karachi|\d+|[ivx]+)\b/gi, ' ')
+    .replace(/[^a-z]+/gi, ' ')
+    .trim();
+  if (!rest) return false;
+  return true;
+}
+
 function phaseSearchKeeps(row, want, areas) {
   const wanted = Number(want);
   if (!wanted) return true;
@@ -655,6 +678,8 @@ function phaseSearchKeeps(row, want, areas) {
 
   const areaPhase = areaOnlyPhases(row);
   if (areaPhase.length === 1) return areaPhase[0] === wanted;
+
+  if (namedPlaceWithoutThisPhase(row, wanted)) return false;
 
   const phase = row?.phase == null || row.phase === '' ? null : Number(row.phase);
   const maxRaw = row?.phase_max == null || row.phase_max === '' ? null : Number(row.phase_max);
@@ -878,6 +903,231 @@ function societySearchKind(parsed) {
   return null;
 }
 
+const PLACE_KIND_DROP = new Set([
+  'dha', 'defence', 'defense', 'defance', 'karachi', 'pakistan', 'phase',
+  'commercial', 'avenue', 'khayaban', 'e', 'area', 'main', 'street', 'road',
+  'lane', 'block', 'sector', 'market', 'comm', 'ave'
+]);
+
+const PLACE_KIND_SPELLINGS = {
+  bukhari: ['bukhari', 'bokhari'],
+  saba: ['saba', 'sabah'],
+  seher: ['seher', 'sehar', 'sahar'],
+  tauheed: ['tauheed', 'toheed', 'touheed'],
+  badar: ['badar', 'bader'],
+  ittehad: ['ittehad', 'itihad', 'ittehaad'],
+  shahbaz: ['shahbaz', 'shehbaz'],
+  jami: ['jami', 'jamia']
+};
+
+/** Fold a place line so Commercial, Comm, Avenue, and Khayaban spellings compare. */
+function placeSearchKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b(?:bokhari|bukahri|bokari)\b/g, 'bukhari')
+    .replace(/\bsabah\b/g, 'saba')
+    .replace(/\b(?:sehar|sahar|saher)\b/g, 'seher')
+    .replace(/\b(?:toheed|touheed|tuheed)\b/g, 'tauheed')
+    .replace(/\b(?:bader|badr)\b/g, 'badar')
+    .replace(/\b(?:itihad|ittehaad|ethad|etihad|eithad|etihaad|itthad)\b/g, 'ittehad')
+    .replace(/\b(?:shehbaz|shabaz)\b/g, 'shahbaz')
+    .replace(/\bjamia\b/g, 'jami')
+    .replace(/\b(?:khyaban|khybn|khaybn|khayabn|khayban|khyabn|khayaben|khe|khy)\b/g, 'khayaban')
+    .replace(/\bkh\s+e\b/g, 'khayaban e')
+    .replace(/\bkh\s+(?=[a-z]{3,})/g, 'khayaban e ')
+    .replace(/\bcomm\b/g, 'commercial')
+    .replace(/\bave\b/g, 'avenue');
+}
+
+/** A bare place name, with no commercial, avenue, or khayaban word. */
+function barePlaceName(query) {
+  const key = placeSearchKey(query)
+    .replace(/\b(?:dha|defence|defense|defance|karachi|pakistan)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!key || /\b(?:commercial|avenue|khayaban|phase)\b/.test(key)) return null;
+  if (/\b(?:khadda|khada|stadium|deltons?|daltons?)\b/.test(key)) return null;
+  const names = key.split(' ').filter((word) => word.length >= 3 && !PLACE_KIND_DROP.has(word) && !/^\d+$/.test(word));
+  if (names.length !== 1) return null;
+  return names[0];
+}
+
+/** Bare name keeps the commercial, the khayaban, the avenue, and the plain name. */
+function barePlaceKeeps(row, name) {
+  if (!name) return true;
+  const text = listingKindText(row);
+  return new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text);
+}
+
+/**
+ * A search that names commercial, avenue, or khayaban.
+ * A bare name such as "saba" or "bukhari" returns null, so both places stay in.
+ * Khadda, Stadium, and Delton stay one family.
+ */
+function placeKindIntent(query) {
+  const key = placeSearchKey(query);
+  if (!key) return null;
+  if (/\b(?:khadda|khada|stadium|deltons?|daltons?)\b/.test(key)) return null;
+  let kind = null;
+  if (/\bcommercial\b/.test(key)) kind = 'commercial';
+  else if (/\bavenue\b/.test(key)) kind = 'avenue';
+  else if (/\bkhayaban\b/.test(key)) kind = 'khayaban';
+  if (!kind) return null;
+  const names = key.split(' ').filter((word) => (
+    word.length >= 3 && !PLACE_KIND_DROP.has(word) && !/^\d+$/.test(word)
+  ));
+  if (!names.length) return null;
+  return { kind, names, name: names.join(' ') };
+}
+
+function placeKindSpellings(name) {
+  return PLACE_KIND_SPELLINGS[name] || [name];
+}
+
+function titlePlaceWords(name) {
+  return String(name || '').replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+}
+
+/** SQL phrases for one specified place. Hyphen and space forms both match. */
+function placeKindTerms(intent) {
+  if (!intent || !intent.names || !intent.names.length) {
+    return { areas: [], tokens: [], labels: [] };
+  }
+  const areas = [];
+  const push = (term) => {
+    const text = String(term || '').trim().toLowerCase();
+    if (text.length >= 3 && !areas.includes(text)) areas.push(text);
+  };
+  const stems = intent.names.map((name) => placeKindSpellings(name));
+  const combos = stems.reduce((acc, options) => {
+    if (!acc.length) return options.map((word) => [word]);
+    const next = [];
+    for (const prefix of acc) {
+      for (const word of options) next.push(prefix.concat(word));
+    }
+    return next;
+  }, []);
+  for (const parts of combos) {
+    const name = parts.join(' ');
+    const dashed = parts.join('-');
+    if (intent.kind === 'commercial') {
+      push(`${name} commercial`);
+      push(`${name} comm`);
+      push(`commercial ${name}`);
+    } else if (intent.kind === 'avenue') {
+      push(`${name} avenue`);
+      push(`${name} ave`);
+      push(`avenue ${name}`);
+    } else if (intent.kind === 'khayaban') {
+      push(`khayaban e ${name}`);
+      push(`khayaban-e-${dashed}`);
+      push(`khayaban ${name}`);
+      push(`khayaban-e-${name}`);
+      push(`khy e ${name}`);
+      push(`khy-e-${dashed}`);
+      push(`khyaban e ${name}`);
+      push(`kh e ${name}`);
+      push(`kh-e-${dashed}`);
+      push(`kh ${name}`);
+    }
+  }
+  const labelName = titlePlaceWords(intent.name);
+  const labels = intent.kind === 'commercial'
+    ? [`${labelName} Commercial`]
+    : intent.kind === 'avenue'
+      ? [`${labelName} Avenue`]
+      : [`Khayaban-e-${labelName}`];
+  return { areas, tokens: areas.slice(), labels };
+}
+
+function cleanKindField(part) {
+  const key = placeSearchKey(part);
+  return key.replace(/\b(?:near|opposite|opp|behind|beside|between|btw|before|after|facing)\b.*$/, ' ').trim();
+}
+
+function listingKindFields(row) {
+  const fields = [row?.area, row?.vicinity, row?.location_text, row?.street_text]
+    .map(cleanKindField)
+    .filter(Boolean);
+  if (fields.length) return fields;
+  return (Array.isArray(row?.place_tags) ? row.place_tags : []).map(cleanKindField).filter(Boolean);
+}
+
+function listingKindText(row) {
+  return listingKindFields(row).join(' ');
+}
+
+/** Keep a listing only when it names the commercial, avenue, or khayaban that was searched. */
+function placeKindKeeps(row, intent) {
+  if (!intent || !intent.name) return true;
+  const name = intent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let re = null;
+  if (intent.kind === 'commercial') re = new RegExp(`\\b${name}\\s+commercial\\b|\\bcommercial\\s+${name}\\b`);
+  else if (intent.kind === 'avenue') re = new RegExp(`\\b${name}\\s+avenue\\b|\\bavenue\\s+${name}\\b`);
+  else if (intent.kind === 'khayaban') re = new RegExp(`\\bkhayaban(?:\\s+e)?\\s+${name}\\b|\\b${name}\\s+khayaban\\b`);
+  if (!re) return true;
+  return listingKindFields(row).some((text) => re.test(text));
+}
+
+function sabaQueryKey(query) {
+  return String(query || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\bsabah\b/g, 'saba');
+}
+
+/** Bare Saba, Saba Commercial, or Saba Avenue. Null when the query is not a Saba search. */
+function sabaSearchIntent(query) {
+  const key = sabaQueryKey(query);
+  if (!/\bsaba\b/.test(key)) return null;
+  if (/\bsaba\s+comm(?:ercial)?\b/.test(key) || /\bcomm(?:ercial)?\s+saba\b/.test(key)) return 'commercial';
+  if (/\bsaba\s+ave(?:nue)?\b/.test(key) || /\bave(?:nue)?\s+saba\b/.test(key)) return 'avenue';
+  return 'all';
+}
+
+function sabaSearchTerms(intent) {
+  if (intent === 'commercial') {
+    return {
+      areas: ['saba commercial', 'saba comm', 'sabah commercial', 'sabah comm'],
+      tokens: ['saba commercial', 'saba comm', 'sabah commercial', 'sabah comm'],
+      labels: ['Saba Commercial']
+    };
+  }
+  if (intent === 'avenue') {
+    return {
+      areas: ['saba avenue', 'saba ave', 'sabah avenue', 'sabah ave'],
+      tokens: ['saba avenue', 'saba ave', 'sabah avenue', 'sabah ave'],
+      labels: ['Saba Avenue']
+    };
+  }
+  return {
+    areas: ['saba'],
+    tokens: ['saba'],
+    labels: ['Saba Avenue', 'Saba Commercial']
+  };
+}
+
+function listingSabaFields(row) {
+  const fields = [row?.area, row?.vicinity, row?.location_text, row?.street_text]
+    .map((part) => sabaQueryKey(part))
+    .filter(Boolean);
+  if (fields.length) return fields;
+  return (Array.isArray(row?.place_tags) ? row.place_tags : []).map((part) => sabaQueryKey(part)).filter(Boolean);
+}
+
+function sabaSearchKeeps(row, intent) {
+  if (!intent) return true;
+  const fields = listingSabaFields(row);
+  if (intent === 'commercial') return fields.some((text) => /\bsaba\s+comm(?:ercial)?\b/.test(text));
+  if (intent === 'avenue') return fields.some((text) => /\bsaba\s+ave(?:nue)?\b/.test(text));
+  return fields.some((text) => /\bsaba\b/.test(text));
+}
+
 /**
  * An area search keeps that place. A different phase's place, the khayaban
  * when the query names the commercial, and a non-DHA neighborhood stay out.
@@ -888,6 +1138,21 @@ function areaQueryKeeps(row, query) {
   const qLow = q.toLowerCase();
   if (isOutsideDhaNeighborhood(row) && !/\b(?:gulshan|pechs|dhoraji|gulistan|johar|civil|nagan|superhighway)\b/.test(qLow)) {
     return false;
+  }
+  const kindIntent = placeKindIntent(q);
+  if (kindIntent) {
+    if (isBahriaTownListing(row) || isCliftonNeighborhood(row) || isDhaCityListing(row)) return false;
+    return placeKindKeeps(row, kindIntent);
+  }
+  const sabaIntent = sabaSearchIntent(q);
+  if (sabaIntent) {
+    if (isBahriaTownListing(row) || isCliftonNeighborhood(row) || isDhaCityListing(row)) return false;
+    return sabaSearchKeeps(row, sabaIntent);
+  }
+  const bareName = barePlaceName(q);
+  if (bareName) {
+    if (isBahriaTownListing(row) || isCliftonNeighborhood(row) || isDhaCityListing(row)) return false;
+    return barePlaceKeeps(row, bareName);
   }
   const qPlace = namedPlace({ is_property: true, area: q });
   if (qPlace) {
@@ -936,5 +1201,11 @@ module.exports = {
   parseScrapedMessageId,
   societySearchKind,
   societySearchKeeps,
-  areaQueryKeeps
+  areaQueryKeeps,
+  sabaSearchIntent,
+  sabaSearchTerms,
+  sabaSearchKeeps,
+  placeKindIntent,
+  placeKindTerms,
+  placeKindKeeps
 };

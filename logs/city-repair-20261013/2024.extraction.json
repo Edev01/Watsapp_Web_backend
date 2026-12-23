@@ -1,0 +1,40 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "available For sale\nPHASE 4\n500 YARDS HOUSE\nGOLF COURSE\nROAD\nPROPER 2 UNIT\n3 + 3 BEDROOMS\nDRAWING , DINNING\n2 KITCHEN\nWELL MAINTAINED HOUSE\nWEST OPEN\nDEMAND 18",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "HOUSE",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 4, Golf Course Road",
+        "phase": 4,
+        "place_tags": [
+          "Phase 4",
+          "Golf Course Road"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "500 YARDS",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "DEMAND 18",
+        "price_value": 18000000,
+        "price_min": 18000000,
+        "price_max": 18000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [],
+        "agent_name": "Jamal Memon",
+        "summary": "House for sale in Phase 4",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "available For sale\n\nPHASE 4\n500 YARDS HOUSE\nGOLF COURSE\nROAD\nPROPER 2 UNIT\n3 + 3 BEDROOMS\nDRAWING , DINNING\n2 KITCHEN\nWELL MAINTAINED HOUSE\nWEST OPEN\nDEMAND 18\n➖➖➖➖➖➖➖"
+}

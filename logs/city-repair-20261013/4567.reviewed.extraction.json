@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Umer Block 7marla Plot Park Face OR Boulevard Plot On investor Rate",
+        "kind": "REQUIREMENT",
+        "purpose": null,
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Phase 8, Umer Block",
+        "phase": 8,
+        "place_tags": [
+          "Bahria Town",
+          "Phase 8",
+          "Umer Block"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": "7marla",
+        "size_value": 7,
+        "size_unit": "MARLA",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0334 1531 747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Requirement for a 7-marla park-facing plot or a Boulevard plot at investor rate",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Required \r\n\r\nBahria Town Rawalpindi \r\nPhase 8\r\n\r\nUmer Block\r\n7marla Plot Park Face\r\n\r\nOR \r\n\r\nBoulevard Plot \r\nOn investor Rate \r\n\r\nSheikh Sameem \r\n0334 1531 747 Watsapp \r\nBahria Phase 8\r\nRawalpindi"
+}

@@ -1,0 +1,10 @@
+{
+  "extraction": {
+    "is_property": false,
+    "language": "mixed",
+    "listings": []
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Requirement \nDHA City 500 Yard \nAny Sector \nCode your inventory plz"
+}

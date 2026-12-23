@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Apartment for Rent\n\nSmall Nishat commercial \n2 bed drawing lounge \n2nd floor without lift \nDemand 1 lac",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "Small Nishat Commercial",
+        "vicinity": null,
+        "phase": null,
+        "place_tags": [
+          "Small Nishat Commercial"
+        ],
+        "location_text": "Small Nishat Commercial",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 1 lac",
+        "price_value": 100000,
+        "price_min": 100000,
+        "price_max": 100000,
+        "price_basis": "PER_MONTH",
+        "contact_numbers": [
+          "03246023960"
+        ],
+        "agent_name": "Ahsanullah",
+        "summary": "2 bed apartment for rent in Small Nishat Commercial",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Apartment for Rent\n\nSmall Nishat commercial \n2 bed drawing lounge \n2nd floor without lift \nDemand 1 lac\n\nAhsanullah \n03246023960"
+}

@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "🏠 STUDIO APARTMENT FOR SALE\n\n📍 PHASE 2 – TIPU BALGAR WALI GALI\n🏢 SECOND FLOOR\n💰 SALE DEMAND: 95 LAKH",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 2, Tipu Balgar Wali Gali",
+        "phase": 2,
+        "place_tags": [
+          "Phase 2",
+          "Tipu Balgar Wali Gali"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "SALE DEMAND: 95 LAKH",
+        "price_value": 9500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0327-3719109"
+        ],
+        "agent_name": "ABDUL BASIT AWAN",
+        "summary": "Studio apartment for sale in Phase 2",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "🏠 STUDIO APARTMENT FOR SALE\n\n📍 PHASE 2 – TIPU BALGAR WALI GALI\n🏢 SECOND FLOOR\n💰 SALE DEMAND: 95 LAKH\n\nAL REHMAN ESTATE\nABDUL BASIT AWAN\n📞 0327-3719109"
+}

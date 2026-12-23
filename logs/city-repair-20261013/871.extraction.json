@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": false,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Property Requirement for Purchase:\nBedrooms: 3+1 or larger\nLocation: DHA Phase 2, 4, 5, or 6\nCondition: Old or renovated (No Commercial Facing)\nBudget: Up to PKR 10 Crore\n\n300/500 Yards",
+        "kind": "REQUIREMENT",
+        "purpose": null,
+        "property_type": null,
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 2, Phase 4, Phase 5, Phase 6",
+        "phase": null,
+        "place_tags": [
+          "DHA",
+          "Phase 2",
+          "Phase 4",
+          "Phase 5",
+          "Phase 6"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "300/500 Yards",
+        "size_value": null,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "Up to PKR 10 Crore",
+        "price_value": 100000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [],
+        "agent_name": null,
+        "summary": "Requirement for purchase of a property with 3+1 bedrooms.",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Assalam Alikum\n\nProperty Requirement for Purchase:\n\nBedrooms: 3+1 or larger\nLocation: DHA Phase 2, 4, 5, or 6\nCondition: Old or renovated (No Commercial Facing)\nBudget: Up to PKR 10 Crore\n\n300/500 Yards"
+}

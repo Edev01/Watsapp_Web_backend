@@ -691,6 +691,27 @@ function filterAndSortProperties(rawRows, filters = {}) {
   return dedupeListings(items);
 }
 
+/** Flat and apartment are the same search family. Agents write both words. */
+function propertyTypeNeedles(propertyType) {
+  const raw = String(propertyType || '').trim();
+  if (!raw) return [];
+  const key = raw.toLowerCase();
+  if (['flat', 'flats', 'apartment', 'apartments', 'appartment', 'appartments'].includes(key)) {
+    return ['flat', 'apartment', 'appartment'];
+  }
+  return [raw];
+}
+
+function appendPropertyTypeFilter(sql, params, propertyType, columnSql = "COALESCE(n.property_type, '')") {
+  const needles = propertyTypeNeedles(propertyType);
+  if (!needles.length) return sql;
+  const parts = needles.map((needle) => {
+    params.push(`%${needle}%`);
+    return `${columnSql} ILIKE $${params.length}`;
+  });
+  return `${sql} AND (${parts.join(' OR ')})`;
+}
+
 module.exports = {
   PROPERTY_STATUSES,
   normalizePropertyStatus,
@@ -698,5 +719,7 @@ module.exports = {
   expandLocationQuery,
   parsePriceInPKR,
   parseAreaInUnit,
-  filterAndSortProperties
+  filterAndSortProperties,
+  propertyTypeNeedles,
+  appendPropertyTypeFilter
 };

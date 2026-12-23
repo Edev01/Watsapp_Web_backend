@@ -1,0 +1,40 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "For Sale Bahria Rwp\n\nAwami 3\nFirst Floor Villa\n490 Series\n\nDemand 48\n\nKeys In Hands\nVisit Any Time",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "VILLA",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Awami 3",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Awami 3"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 48",
+        "price_value": 4800000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [],
+        "agent_name": "Sheikh Sameem",
+        "summary": "First Floor Villa for Sale in Bahria Town",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "For Sale Bahria Rwp \r\n\r\nAwami 3 \r\nFirst Floor Villa \r\n490 Series \r\n\r\nDemand 48 \r\n\r\nKeys In Hands\r\nVisit Any Time \r\n\r\nSheikh Sameem"
+}

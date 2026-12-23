@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Defence 1000 yards plot at 29 street off Ghalib demand 32",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Defence, 29th Street",
+        "phase": null,
+        "place_tags": [
+          "Defence",
+          "29th Street"
+        ],
+        "location_text": "Defence",
+        "street_text": "29th Street",
+        "size": "1000 yards",
+        "size_value": 1000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "demand 32",
+        "price_value": 32000000,
+        "price_min": 32000000,
+        "price_max": 32000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0332-3286550"
+        ],
+        "agent_name": "Usama Mangrani",
+        "summary": "Plot for sale in Defence",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Direct Deal with Meeting\n\nPlot For Sale\nDefence 1000 yards plot at 29 street off Ghalib demand 32\n18 white\n\nUsama Mangrani ,\n0332-3286550"
+}

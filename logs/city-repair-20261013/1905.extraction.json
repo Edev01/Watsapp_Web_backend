@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Defence phase 6 2000 yards plot Corner demand 65 negotiable",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 6",
+        "phase": 6,
+        "place_tags": [
+          "Defence Phase 6"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "2000 yards",
+        "size_value": 2000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "demand 65 negotiable",
+        "price_value": 65000000,
+        "price_min": 65000000,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0332-3286550"
+        ],
+        "agent_name": "Usama Mangrani",
+        "summary": "Plot for Sale in Defence Phase 6",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Direct Deal with Meeting\n\nPlot for Sale\n\nDefence phase 6 2000 yards plot Corner demand 65 negotiable \n\nUsama Mangrani,\n0332-3286550"
+}

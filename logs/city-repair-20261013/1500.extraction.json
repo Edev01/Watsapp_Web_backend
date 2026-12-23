@@ -1,0 +1,40 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "roman_ur",
+    "listings": [
+      {
+        "listing_excerpt": "URGENTLY REQUIRED TO PURCHASE PHASE 7 BADBAN 18/19/20 Lanes NEAR MASJID E UMER BIN ABDUL AZIZ MASJID SROUNDING AREA ONLY 500,600 yards BANGALOW YA DEMOLISHED BANGALOW YA PLOT Budget 10 to 20 + CRORE SHARE DEALS PLEASE",
+        "kind": "REQUIREMENT",
+        "purpose": null,
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 7 Badban, 18/19/20 Lanes",
+        "phase": 7,
+        "place_tags": [
+          "Phase 7 Badban",
+          "Phase 7"
+        ],
+        "location_text": null,
+        "street_text": "Lane 18, Lane 19, Lane 20",
+        "size": "500,600 yards",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "Budget 10 to 20 + CRORE",
+        "price_value": 100000000,
+        "price_min": 100000000,
+        "price_max": 200000000,
+        "price_basis": null,
+        "contact_numbers": [],
+        "agent_name": null,
+        "summary": "Urgent requirement for purchasing in Phase 7 Badban",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "URGENTLY REQUIRED TO PURCHASE \n\nPHASE 7 BADBAN \n18/19/20 Lanes \n\nNEAR \nMASJID E UMER BIN ABDUL AZIZ MASJID SROUNDING AREA ONLY \n\n500,600 yards BANGALOW \n\nYA DEMOLISHED BANGALOW \n\nYA PLOT \n\nBudget 10 to 20 + CRORE \n\nSHARE DEALS PLEASE"
+}

@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Shop for sale\n470sqf\nWith washroom\nAar par shop\nIdeal location\nNear to main ittehad\nJami 11 banglow facing",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "SHOP",
+        "city": null,
+        "area": null,
+        "vicinity": "Jami 11 Bungalow",
+        "phase": null,
+        "place_tags": [
+          "Jami 11 Bungalow"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "470sqf",
+        "size_value": 470,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "Abrar khan"
+        ],
+        "agent_name": "Abrar Khan",
+        "summary": "Shop for sale in ideal location",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Shop for sale\n470sqf\nWith washroom \nAar par shop\nIdeal location \nNear to main ittehad \nJami 11 banglow facing \n\nDemand ??\n\nAbrar khan"
+}

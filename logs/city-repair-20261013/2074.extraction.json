@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "roman_ur",
+    "listings": [
+      {
+        "listing_excerpt": "3 Bed For Rent In Bukhari\nDemand 2.25lac almost final \n3rd floor \nLift \n1200sqft \nNo parking",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "HOUSE",
+        "city": null,
+        "area": "Bukhari Commercial",
+        "vicinity": "Phase 6",
+        "phase": 6,
+        "place_tags": [
+          "Bukhari Commercial",
+          "Phase 6"
+        ],
+        "location_text": "Bukhari Commercial",
+        "street_text": null,
+        "size": "1200 sqft",
+        "size_value": 1200,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": "Demand 2.25lac almost final",
+        "price_value": 225000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "PER_MONTH",
+        "contact_numbers": [
+          "0321 8229922"
+        ],
+        "agent_name": null,
+        "summary": "3 bedroom house for rent in Bukhari",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "3 Bed For Rent In Bukhari\nDemand 2.25lac almost final \n3rd floor \nLift \n1200sqft \nNo parking \n\n0321 8229922"
+}

@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "BUNGALOW FOR SALE DHA PHASE 7 EXT BRAND NEW 1+3 BEDROOMS DRAWING LOUNGE 100 SQUARE YARD REASONABLE PRICE",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 7 Extension",
+        "phase": 7,
+        "place_tags": [
+          "Phase 7 Extension"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "100 SQUARE YARD",
+        "size_value": 100,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0304-2723048"
+        ],
+        "agent_name": "Johnson Ilyas",
+        "summary": "Bungalow for sale in DHA Phase 7 Extension",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "BUNGALOW FOR SALE \nDHA PHASE 7 EXT BRAND NEW \n1+3 BEDROOMS DRAWING \nLOUNGE \n100 SQUARE YARD \nREASONABLE PRICE \n0304-2723048"
+}

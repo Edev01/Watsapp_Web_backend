@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "roman_ur",
+    "listings": [
+      {
+        "listing_excerpt": "Sport city Brand new 350 square yards villa vip location same Conner st 6 for sale dem 285",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "HOUSE",
+        "city": null,
+        "area": "Sport City",
+        "vicinity": "Phase 6, Corner Street 6",
+        "phase": 6,
+        "place_tags": [
+          "Sport City",
+          "Phase 6",
+          "Corner Street 6"
+        ],
+        "location_text": "Sport City",
+        "street_text": "Corner Street 6",
+        "size": "350 square yards",
+        "size_value": 350,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "dem 285",
+        "price_value": 28500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03323322316"
+        ],
+        "agent_name": "Asif Ali",
+        "summary": "Brand new villa for sale in Sport City",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Sport city Brand new 350 square yards villa vip location same Conner st 6 for sale dem 285 call 03323322316"
+}

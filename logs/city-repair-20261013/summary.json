@@ -1,0 +1,11 @@
+{
+  "userId": 4,
+  "model": "openai/gpt-4o-mini",
+  "total": 73,
+  "ok": 73,
+  "failed": 0,
+  "remaining": 0,
+  "stopReason": "finished",
+  "failures": [],
+  "finishedAt": "2026-10-13T09:49:35.571Z"
+}

@@ -1,0 +1,44 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "APARTMENT FOR SALE \n2 BED DRAWING DINING \n3RD FLOOR AFTER MEZZANINE \nDEMAND 1.50 \nAT DHA PHASE 7 JAMI COMMERCIAL STREET 11 BUNGALOW FACING BUILDING",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "Jami Commercial",
+        "vicinity": "Phase 7, Jami Commercial Street 11",
+        "phase": 7,
+        "place_tags": [
+          "DHA",
+          "Phase 7",
+          "Jami Commercial",
+          "Commercial Street 11"
+        ],
+        "location_text": "Jami Commercial",
+        "street_text": "Jami Commercial Street 11",
+        "size": "2 BED",
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "DEMAND 1.50",
+        "price_value": 1500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03253435632"
+        ],
+        "agent_name": "SIMON VICTOR",
+        "summary": "2 bedroom apartment for sale in DHA Phase 7",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "APARTMENT FOR SALE \n2 BED DRAWING DINING \n3RD FLOOR AFTER MEZZANINE \nDEMAND 1.50\nAT DHA PHASE 7 JAMI COMMERCIAL STREET 11 BUNGALOW FACING BUILDING \nA SARMAYA PROPERTY \nSIMON VICTOR \n03253435632"
+}

@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "🏢 RENTED OFFICE FOR SALE\n📍 9/C Zulfiqar Commercial, Street #1, DHA Phase 8\n📐 1,165 Sq. Ft.\n💰 Rental Income: PKR 155,000/month\n💵 Demand: PKR 4 Crore\n✨ Prime Location | Modern Building | Rented Investment",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "OFFICE",
+        "city": null,
+        "area": "Zulfiqar Commercial",
+        "vicinity": "DHA Phase 8, Street #1",
+        "phase": 8,
+        "place_tags": [
+          "Zulfiqar Commercial",
+          "Phase 8"
+        ],
+        "location_text": "Zulfiqar Commercial",
+        "street_text": "Street #1",
+        "size": "1,165 Sq. Ft.",
+        "size_value": 1165,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": "PKR 4 Crore",
+        "price_value": 40000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03302079555"
+        ],
+        "agent_name": "ANUM BUILDERS",
+        "summary": "Rented office for sale with rental income.",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "🏢 RENTED OFFICE FOR SALE\n📍 9/C Zulfiqar Commercial, Street #1, DHA Phase 8\n📐 1,165 Sq. Ft.\n💰 Rental Income: PKR 155,000/month\n💵 Demand: PKR 4 Crore\n✨ Prime Location | Modern Building | Rented Investment\n\nANUM BUILDERS\n03302079555"
+}

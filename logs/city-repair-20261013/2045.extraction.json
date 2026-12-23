@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "APARTMENT FOR SALE \n2 BED DRAWING DINING \nDIRECT 2ND FLOOR \nAT DHA PHASE 5 EXTENSION SABA COMMERCIAL NEAR TOOSO📍 \nDEMAND 1.60",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "Saba Commercial",
+        "vicinity": "Phase 5 Extension, Saba Commercial",
+        "phase": 5,
+        "place_tags": [
+          "DHA",
+          "Phase 5",
+          "Saba Commercial"
+        ],
+        "location_text": "Saba Commercial",
+        "street_text": null,
+        "size": "2 BED DRAWING DINING",
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "DEMAND 1.60",
+        "price_value": 16000000,
+        "price_min": 16000000,
+        "price_max": 16000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03253435632"
+        ],
+        "agent_name": "SIMON VICTOR",
+        "summary": "Apartment for sale in DHA Phase 5 Extension",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "APARTMENT FOR SALE \n2 BED DRAWING DINING \nDIRECT 2ND FLOOR \nAT DHA PHASE 5 EXTENSION SABA COMMERCIAL NEAR TOOSO📍 \nDEMAND 1.60\nA SARMAYA PROPERTY \nSIMON VICTOR \n03253435632"
+}

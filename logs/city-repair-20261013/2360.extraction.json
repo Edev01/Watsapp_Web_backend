@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "OUT CLASS PLOT DHA CITY PLOT NO 253 SECTOR \"14D\" 125 YARD MAIN BOULEVARD PLOT READY FOR CONSTRUCTION DEMAND 25.50LAC NORMAL PAYMENT TIME",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Karachi",
+        "area": "DHA City",
+        "vicinity": "Sector 14D, Main Boulevard",
+        "phase": null,
+        "place_tags": [
+          "DHA City",
+          "Sector 14D",
+          "Main Boulevard"
+        ],
+        "location_text": "DHA City",
+        "street_text": "Main Boulevard",
+        "size": "125 yard",
+        "size_value": 125,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "25.50LAC",
+        "price_value": 2550000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [],
+        "agent_name": "Waqas Farooq",
+        "summary": "Plot for sale in DHA City",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "OUT CLASS PLOT DHA CITY PLOT NO 253 SECTOR \"14D\" 125 YARD MAIN BOULEVARD PLOT READY FOR CONSTRUCTION DEMAND 25.50LAC NORMAL PAYMENT TIME"
+}

@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "roman_ur",
+    "listings": [
+      {
+        "listing_excerpt": "Required Res Plot 500 yards Phase 7 Ext dha",
+        "kind": "REQUIREMENT",
+        "purpose": null,
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 7 Extension",
+        "phase": 7,
+        "place_tags": [
+          "DHA",
+          "Phase 7 Extension"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "500 yards",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0336-0212666"
+        ],
+        "agent_name": "Shayan Realtor",
+        "summary": "Required residential plot in Phase 7 Extension",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Asalam O Alaikum\n\nRequired Res Plot 500 yards Phase 7 Ext dha\n\nNear Fatima Masjid \n\nPAK REAL ESTATE \n0336-0212666"
+}

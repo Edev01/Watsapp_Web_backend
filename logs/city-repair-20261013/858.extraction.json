@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Plot for sale 500 yard\nDHA city sector 7b\nPrice 1.35cr",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Karachi",
+        "area": "DHA",
+        "vicinity": "Sector 7B",
+        "phase": null,
+        "place_tags": [
+          "DHA",
+          "Sector 7B"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "500 yard",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "1.35cr",
+        "price_value": 13500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03246023960"
+        ],
+        "agent_name": "Ahsanullah",
+        "summary": "Plot for sale in DHA City",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Chance deal\n\nPlot for sale 500 yard\nDHA city sector 7b\nPrice 1.35cr\n\nAhsanullah\n03246023960"
+}

@@ -1,0 +1,45 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "🏠 APARTMENT REQUIREMENT – FOR SALE\n🛏️ 2 BED DD\n🏢 1ST OR 2ND FLOOR\n💰 PARTY BUDGET: 1.60–1.70 CRORE\n📍 LOCATION: RAHAT, NISHAT, SEHAR, SHAHBAZ, PHASE 4\n🏦 BANK LOAN APPLICABLE\n📄 ALL DOCUMENTS CLEAR",
+        "kind": "REQUIREMENT",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": null,
+        "vicinity": "Rahat, Nishat, Sehar, Khayaban-e-Shahbaz, Phase 4",
+        "phase": 4,
+        "place_tags": [
+          "Rahat",
+          "Nishat",
+          "Sehar",
+          "Khayaban-e-Shahbaz",
+          "Phase 4"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "1.60–1.70 CRORE",
+        "price_value": 16000000,
+        "price_min": 16000000,
+        "price_max": 17000000,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0327-3719109"
+        ],
+        "agent_name": "ABDUL BASIT AWAN",
+        "summary": "Apartment requirement for sale in Phase 4",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "🏠 APARTMENT REQUIREMENT – FOR SALE\n\n🛏️ 2 BED DD\n🏢 1ST OR 2ND FLOOR\n💰 PARTY BUDGET: 1.60–1.70 CRORE\n📍 LOCATION: RAHAT, NISHAT, SEHAR, SHAHBAZ, PHASE 4\n🏦 BANK LOAN APPLICABLE\n📄 ALL DOCUMENTS CLEAR\n\nPLEASE SHARE TO INVENTORY\n\nAL REHMAN ESTATE\nABDUL BASIT AWAN\n📞 0327-3719109"
+}

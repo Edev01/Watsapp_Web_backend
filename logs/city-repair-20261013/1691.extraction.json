@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "APARTMENT AVAILABLE FOR SALE IN DHA TOHEED COMMERCIAL 2 BED IN REASONABLE PRICE FOR MORE DETAILS CALL...",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "DHA Toheed Commercial",
+        "vicinity": null,
+        "phase": null,
+        "place_tags": [
+          "DHA Toheed Commercial"
+        ],
+        "location_text": "DHA Toheed Commercial",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0324-3320597"
+        ],
+        "agent_name": "NABEEL BHOJANI",
+        "summary": "Apartment for sale in DHA Toheed Commercial",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "APARTMENT AVAILABLE FOR SALE IN DHA TOHEED COMMERCIAL 2 BED IN REASONABLE PRICE FOR MORE DETAILS CALL...\nNABEEL BHOJANI 0324-3320597...\nMK & MOMIN ESTATE..."
+}

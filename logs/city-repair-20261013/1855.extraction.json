@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "APARTMENT FOR SALE\nBIG NISHAT COM \n2 BED DD\n3rd FLOOR WITH LIFT\n950 SQFT\n4 TO 5 YEARS OLD BUILDING",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "Big Nishat Commercial",
+        "vicinity": null,
+        "phase": null,
+        "place_tags": [
+          "Big Nishat Commercial"
+        ],
+        "location_text": "Big Nishat Commercial",
+        "street_text": null,
+        "size": "950 SQFT",
+        "size_value": 950,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "03362770337"
+        ],
+        "agent_name": "Daniyal Imran",
+        "summary": "Apartment for sale in Big Nishat Commercial",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "APARTMENT FOR SALE\nBIG NISHAT COM \n2 BED DD\n3rd FLOOR WITH LIFT\n950 SQFT\n4 TO 5 YEARS OLD BUILDING\n\nDaniyal Imran \n03362770337\nEDCO Real Estate"
+}

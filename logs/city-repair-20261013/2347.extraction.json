@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Flat available for Resale\nSawera sky Tower G5\n3bed dd\nBooking Rate\n5.35cr+ Own\nEast Open\nLocation Do Talwar",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "FLAT",
+        "city": "Karachi",
+        "area": "Sawera Sky Tower",
+        "vicinity": "Do Talwar",
+        "phase": null,
+        "place_tags": [
+          "Sawera Sky Tower",
+          "Do Talwar"
+        ],
+        "location_text": "Sawera Sky Tower",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "5.35cr+ Own",
+        "price_value": 53500000,
+        "price_min": 53500000,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0336 1215789"
+        ],
+        "agent_name": "Farhan Essani",
+        "summary": "Flat available for resale in Sawera Sky Tower",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Flat available for Resale\nSawera sky Tower G5\n3bed dd\nBooking Rate\n5.35cr+ Own\nEast Open \nLocation Do Talwar\nFarhan Essani\n0336 1215789\nDUA ESTATE"
+}

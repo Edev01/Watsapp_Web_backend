@@ -1,0 +1,39 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "DHA City 500 Yard Any Sector",
+        "kind": "REQUIREMENT",
+        "purpose": null,
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA City",
+        "vicinity": "Any Sector",
+        "phase": null,
+        "place_tags": [
+          "DHA City"
+        ],
+        "location_text": "DHA City",
+        "street_text": null,
+        "size": "500 Yard",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [],
+        "agent_name": null,
+        "summary": null,
+        "confidence": 0
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Requirement \nDHA City 500 Yard \nAny Sector \nCode your inventory plz"
+}

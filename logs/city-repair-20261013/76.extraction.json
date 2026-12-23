@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "CLIENT LOOKING TO BUY\n📍 KHALID COMMERCIAL \nDHA PHASE 7 EXTENSION\n📐 100 YARDS PLOT\n✅ CLEAR LOCATION \n💰 BUDGET NO ISSUE\n💸 PAYMENT READY",
+        "kind": "REQUIREMENT",
+        "purpose": "SALE",
+        "property_type": null,
+        "city": null,
+        "area": "Khalid Commercial",
+        "vicinity": "Phase 7 Extension",
+        "phase": 7,
+        "place_tags": [
+          "Khalid Commercial",
+          "Phase 7 Extension"
+        ],
+        "location_text": "Khalid Commercial",
+        "street_text": null,
+        "size": "100 YARDS PLOT",
+        "size_value": 100,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0311-2508857"
+        ],
+        "agent_name": "DAWOOD MUMTAZ",
+        "summary": "Client looking to buy a plot in Khalid Commercial.",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "URGENT REQUIREMENT \n\nCLIENT LOOKING TO BUY\n\n📍 KHALID COMMERCIAL \nDHA PHASE 7 EXTENSION\n📐 100 YARDS PLOT\n✅ CLEAR LOCATION \n💰 BUDGET NO ISSUE\n\n💸 PAYMENT READY \n\nIF YOU HAVE ANY INVENTORY\nCONTACT : \n\nDAWOOD MUMTAZ \n0311-2508857\nDILBAR ESTATE ( PH 8 )"
+}

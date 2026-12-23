@@ -117,11 +117,13 @@ function fold(value) {
     .replace(/\bbeech\s+avenue\b/g, 'beach avenue')
     .replace(/\b(?:khadda|khada)\s+market\b/g, 'khadda')
     .replace(/\bstadium\s+comm(?:ercial)?\b/g, 'khadda')
-    .replace(/\b(?:delton|dalton)(?:\s+commercial)?\b/g, 'khadda')
+    .replace(/\b(?:deltons?|daltons?)(?:\s+commercial)?\b/g, 'khadda')
     .replace(/\bkhada\b/g, 'khadda')
     .replace(/\b(sehar|sahar)\b/g, 'seher')
     .replace(/\b(bukahri|bokari|bokhari|bokhari)\b/g, 'bukhari')
-    .replace(/\b(itthad|ittihad|itihad|ittehaad)\b/g, 'ittehad')
+    .replace(/\b(?:itthad|ittihad|itihad|ittehaad|ethad|etihad|eithad|etihaad)\b/g, 'ittehad')
+    .replace(/\bmainkhyaban\b/g, 'main khayaban')
+    .replace(/\b(?:khe|khyaban)\b/g, 'khayaban')
     .replace(/\bittehad\s+com\b/g, 'ittehad commercial')
     .replace(/\bsaher\b/g, 'seher')
     .replace(/\b(ayobia|ayoubi)\b/g, 'ayubia')
@@ -336,10 +338,13 @@ function placesIn(text) {
   const hits = [];
   const khayabanTariq = /\bkhayaban\b/.test(key) && /\btariq\b/.test(key) && !/\bcommercial\b/.test(key);
   const khayabanSeher = /\bkhayaban\b/.test(key) && /\bseher\b/.test(key);
+  const shaheenRoad = /\bshaheen\b/.test(key) && !/\bcommercial\b/.test(key)
+    && (/\bkhayaban\b/.test(key) || /\bmain\s+shaheen\b/.test(key));
   const stems = [...PLACES].sort((a, b) => b.stem.length - a.stem.length);
   for (const place of stems) {
     if (khayabanTariq && place.stem === 'tariq') continue;
     if (khayabanSeher && place.stem === 'seher') continue;
+    if (shaheenRoad && place.stem === 'shaheen') continue;
     const escaped = place.stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (!new RegExp(`\\b${escaped}\\b`).test(key)) continue;
     if (isLooseLandmark(key, place.stem)) continue;
@@ -361,6 +366,10 @@ function placesIn(text) {
   if (/\bdha\s+(?:viii|8)\b/.test(key)) pushPlace(hits, { numbers: [8], pinKey: '8', stem: 'dha 8' });
   if (khayabanSeher) pushPlace(hits, { numbers: [6], pinKey: '6', stem: 'khayaban e seher' });
   if (khayabanTariq) pushPlace(hits, { numbers: [6], pinKey: '6', stem: 'khayaban e tariq' });
+  if (shaheenRoad) pushPlace(hits, { numbers: [8], pinKey: '8', stem: 'khayaban e shaheen' });
+  if (/\bkhayaban\b/.test(key) && /\brizwan\b/.test(key)) {
+    pushPlace(hits, { numbers: [7], pinKey: '7', stem: 'khayaban e rizwan' });
+  }
   return hits;
 }
 
@@ -441,6 +450,13 @@ function matchPlaceCore(key) {
   }
   if (/\bkhayaban\b/.test(key) && /\bkhalid\b/.test(key)) {
     return { numbers: [8], pinKey: '8', stem: 'khayaban e khalid' };
+  }
+  if (/\bshaheen\b/.test(key) && !/\bcommercial\b/.test(key)
+    && (/\bkhayaban\b/.test(key) || /\bmain\s+shaheen\b/.test(key))) {
+    return { numbers: [8], pinKey: '8', stem: 'khayaban e shaheen' };
+  }
+  if (/\bkhayaban\b/.test(key) && /\brizwan\b/.test(key)) {
+    return { numbers: [7], pinKey: '7', stem: 'khayaban e rizwan' };
   }
   for (const place of PLACES) {
     if (new RegExp(`\\b${place.stem}\\b`).test(key)) return place;
@@ -564,44 +580,9 @@ function rememberPin(name, lng, lat, phases) {
   learnedPins.set(`${stem}|phases`, phases);
 }
 
-async function geocodeUnpinned(db, rows) {
-  const list = (rows || []).filter((row) => row && row.is_property && !assignTerritory(row).phases.length);
-  if (!list.length) return;
-  const { geocodeAddress } = require('./ai/googlePhaseMap');
-  for (const row of list) {
-    const place = specificPlaceName(row);
-    if (!place) continue;
-    const key = fold(place);
-    const learned = learnedPins.get(key);
-    const learnedPhases = learnedPins.get(`${key}|phases`);
-    if (learned && Array.isArray(learnedPhases) && learnedPhases.length === 1) {
-      row.phase_marks = learnedPhases.slice();
-      row.geo_lng = learned[0];
-      row.geo_lat = learned[1];
-      continue;
-    }
-    let hit;
-    try {
-      hit = await geocodeAddress(`${place}, DHA, Karachi, Pakistan`);
-    } catch (err) {
-      continue;
-    }
-    if (!hit || hit.lat == null || hit.lng == null) continue;
-    const phases = phasesContaining(hit.lng, hit.lat);
-    if (phases.length !== 1) continue;
-    row.phase_marks = phases;
-    row.geo_lat = hit.lat;
-    row.geo_lng = hit.lng;
-    rememberPin(place, hit.lng, hit.lat, phases);
-    if (db && typeof db.query === 'function') {
-      db.query(
-        `INSERT INTO area_pins (area_key, phases, lat, lng, updated_at)
-         VALUES ($1, $2::smallint[], $3, $4, NOW())
-         ON CONFLICT (area_key) DO UPDATE SET phases = EXCLUDED.phases, lat = EXCLUDED.lat, lng = EXCLUDED.lng, updated_at = NOW()`,
-        [key, phases, hit.lat, hit.lng]
-      ).catch(() => {});
-    }
-  }
+async function geocodeUnpinned() {
+  // Google pins were landing Bahria and other non-DHA places inside a DHA phase.
+  return;
 }
 
 function stripPhaseWords(text) {
@@ -728,7 +709,7 @@ function isDhaCityListing(row) {
 /** Bahria Town Karachi, a precinct, or a numbered apartment tower. Khayaban-e-Bahria in DHA is not this. */
 function isBahriaTownListing(row) {
   const text = societyText(row);
-  if (/\b(?:bahria\s+town|\bbtk\b|precincts?|bahria\s+heights?)\b/i.test(text)) return true;
+  if (/\b(?:bahria\s+town|\bbtk\b|precincts?|bahria\s+heights?|bahria\s+hills?)\b/i.test(text)) return true;
   // P8 is a precinct. Phase 8 / Ph 8 on the same place line stays DHA.
   const place = fieldsOf(row).join(' ');
   if (/(?:^|[^A-Za-z])p(?!h)[\.\-\s]?\d{1,2}[a-z]?\b/i.test(place)
@@ -1067,47 +1048,11 @@ async function resolveMultiPhaseRows(rows) {
   const targets = (rows || []).filter((row) => needsSinglePhase(row));
   const summary = { targets: targets.length, google: 0, area: 0, saved: 0 };
   if (!targets.length) return summary;
-  const { geocodeAddress, placeCandidates, areaKey } = require('./ai/googlePhaseMap');
-  const cache = new Map();
-
-  async function locate(place) {
-    const key = areaKey(place);
-    if (!key) return { phase: null };
-    if (cache.has(key)) return cache.get(key);
-    await sleep(200);
-    const hit = await geocodeAddress(`${place}, DHA, Karachi, Pakistan`);
-    if (hit.error === 'GOOGLE_MAPS_API_KEY missing' || /REQUEST_DENIED|API key/i.test(String(hit.error || ''))) {
-      const fatal = new Error(hit.error || 'Google geocode denied');
-      fatal.fatal = true;
-      throw fatal;
-    }
-    const pinPhases = hit.lat != null && hit.lng != null ? phasesContaining(hit.lng, hit.lat) : [];
-    const formatted = String(hit.formatted || '');
-    const addressPhase = hit.phaseNumber && /karachi/i.test(formatted) && /dha|defence|defense/i.test(formatted)
-      ? Number(hit.phaseNumber)
-      : null;
-    const phase = pinPhases.length === 1 ? pinPhases[0] : (pinPhases.length === 0 ? addressPhase : null);
-    const result = {
-      phase: phase || null,
-      lat: pinPhases.length === 1 ? hit.lat : null,
-      lng: pinPhases.length === 1 ? hit.lng : null
-    };
-    cache.set(key, result);
-    return result;
-  }
 
   for (const row of targets) {
     let chosen = null;
-    for (const place of placeCandidates(row).slice(0, 4)) {
-      const hit = await locate(place);
-      if (!hit.phase) continue;
-      chosen = { phase: hit.phase, lat: hit.lat, lng: hit.lng, source: 'google' };
-      break;
-    }
-    if (!chosen) {
-      const only = areaOnlyPhases(row);
-      if (only.length === 1) chosen = { phase: only[0], source: 'area' };
-    }
+    const only = areaOnlyPhases(row);
+    if (only.length === 1) chosen = { phase: only[0], source: 'area' };
     if (!chosen) {
       const marks = Array.isArray(row.phase_marks) ? row.phase_marks.map(Number) : [];
       const text = fieldsOf(row).join(' ');

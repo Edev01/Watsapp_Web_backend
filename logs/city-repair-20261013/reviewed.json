@@ -1,0 +1,43 @@
+{
+  "311": {
+    "reason": "The original message explicitly requests inventory for a 500-yard DHA City plot.",
+    "extractionInstructions": "This is a property REQUIREMENT, so is_property must be true. Extract the one request for a 500 Yard plot in DHA City, any sector. City is not written: keep city null. Preserve size_value 500 and SQ_YD. Do not confuse a requirement with non-property chat."
+  },
+  "789": {
+    "reason": "One legacy aggregate card represents seven explicitly priced plot offers in DHA Lahore Phase 8.",
+    "allowLegacyAggregateSplit": true,
+    "extractionInstructions": "This message is a property sale inventory, is_property true. The explicit header is DHA Lahore PHASE 8: city Lahore belongs to these offers; the general Karachi context must not override it. Return seven OFFER listings, one for each coded offer T-1214, T-1520, T-740, T-713+14 (one pair offer), T-688, T-328, and T-311. Prices after @ are in lakh; 33Marla is size_value 33 MARLA for T-328 only. Keep the actual offer text in each listing_excerpt and inherit DHA, Lahore and Phase 8 from the header."
+  },
+  "798": {
+    "reason": "One legacy aggregate card represents nineteen priced plot offers; some numeric Marla sizes were omitted by the first extraction.",
+    "allowLegacyAggregateSplit": true,
+    "extractionInstructions": "This message is a property sale inventory, is_property true. Return one OFFER for each of the nineteen coded plot offer lines, inheriting DHA Phase 9 Prism. Do not invent a city: no city is written in the message. Prices after @ are in lakh. A size such as 10Marla or 5Marla must populate size_value as 10 or 5 and size_unit MARLA, not merely the display string. The 150 foot Road is road width, not plot size. Preserve offer codes and literal offer lines in listing_excerpt."
+  },
+  "871": {
+    "reason": "The message explicitly describes one property purchase requirement with alternative phases and sizes.",
+    "extractionInstructions": "This is one property REQUIREMENT for purchase, is_property true, purpose SALE, with budget up to PKR 10 Crore. Alternative phases 2, 4, 5 or 6 and sizes 300/500 yards are criteria of a single request, not separate offers. Preserve these alternatives in vicinity, size and summary. Phase is null because no single phase is selected; city is null because none is written. The first size number is 300 SQ_YD. Do not classify requirements as non-property."
+  },
+  "1532": {
+    "reason": "The raw message lists distinct numeric plot offers on different named streets; its single old card is an aggregate with no excerpt.",
+    "allowLegacyAggregateSplit": true,
+    "extractionInstructions": "This is property plot inventory, is_property true, with ten distinct offers separated by long spaces: 2000 24th Street; 2000 33rd Street ph 6; 1000 Ameer khusro; 1000 24th Street; 1000 29th Street; 1000 Ghalib; 666 27th Street; 300 23rd Sahil; 100 Iqbal 2 peninsula; 100+100 pair peninsula 18 Three side corner. Preserve each as an OFFER and do not treat the agent signature as an offer. The only explicit phase belongs to 33rd Street ph 6; do not invent other phases or a city. Keep numeric size text but do not invent an unstated unit. Preserve literal source offer phrases in excerpts."
+  },
+  "1776": {
+    "reason": "The urgent requirement message contains two distinct apartment requests under a request for direct inventories.",
+    "allowLegacyAggregateSplit": true,
+    "extractionInstructions": "This is a property REQUIREMENT message, is_property true. Return two REQUIREMENT listings: a two-bedroom apartment for purchase (purpose SALE, budget 1 crore) in DHA Phase 2 and a three-bedroom apartment for rent (purpose RENT) in Phase 2. The request to share direct inventories applies to both. Bedrooms are not area sizes. Do not add a city because none is written."
+  },
+  "2038": {
+    "reason": "One legacy header card represents apartment offers on three floors. Its header is preserved at the start of the first new offer for identity matching.",
+    "allowLegacyAggregateSplit": true,
+    "extractionInstructions": "This is property sale inventory in DHA Phase 2 Extension, Sunset Lane, with apartment offers on first, second and third floors. Return three listings, one per floor. Each apartment is 1050 square feet; a pair/full floor is 2100 square feet. Do not assign the pair size to the individual-apartment price or treat individual versus full-floor prices as a price range. Individual apartment asking prices are 2.50 crore, 2.45 crore and 2.40 crore respectively. Preserve full-floor alternatives in the text/summary. City is unstated: null. The first listing_excerpt must include the verbatim common header beginning APARTMENT FOR SALE through SUNSET LANE, followed by the first-floor offer, so the existing header card stays associated with it."
+  },
+  "4567": {
+    "reason": "This is an explicit Rawalpindi plot requirement with alternative acceptable plots, not a non-property message.",
+    "extractionInstructions": "This message is a property REQUIREMENT, is_property true. Keep it as one request: a 7-marla park-facing plot in Umer Block OR a Boulevard plot at investor rate in Bahria Town Phase 8, Rawalpindi. These are alternatives for the same request. City Rawalpindi is explicitly written and must stay Rawalpindi despite the general Karachi context. Preserve alternatives in the description and summary, with size_value 7 MARLA applying to the stated park-facing option. Use JSON null, never the string null."
+  },
+  "4597": {
+    "reason": "The original message explicitly offers a plot for sale in Bahria Rwp Sector F3.",
+    "extractionInstructions": "This is one property sale OFFER, is_property true, purpose SALE, property_type PLOT. Bahria Rwp explicitly abbreviates Bahria Town Rawalpindi; city Rawalpindi is supported by the message. Preserve Sector F3, Boulevard Back Plot, Starting Series and Street 1. Do not classify it as non-property merely because it is outside Karachi or has no size/price."
+  }
+}

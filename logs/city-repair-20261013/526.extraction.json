@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "FLAT SALE REQUIREMENT\n2 BED DD\n3RD OR 4TH FLOOR\nPARTY BUDGET: 1.20–1.30 CRORE\nON CASH\nSEHAR\nRAHAT\nNISHAT\nPHASE 4",
+        "kind": "REQUIREMENT",
+        "purpose": "SALE",
+        "property_type": null,
+        "city": null,
+        "area": null,
+        "vicinity": "Sehar, Rahat, Nishat, Phase 4",
+        "phase": 4,
+        "place_tags": [
+          "Phase 4"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "1.20–1.30 CRORE",
+        "price_value": 12000000,
+        "price_min": 12000000,
+        "price_max": 13000000,
+        "price_basis": null,
+        "contact_numbers": [
+          "0327-3719109"
+        ],
+        "agent_name": "ABDUL BASIT AWAN",
+        "summary": "Requirement for flat sale in Phase 4",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "🏠 FLAT SALE REQUIREMENT\n\n🛏️ 2 BED DD\n🏢 3RD OR 4TH FLOOR\n💰 PARTY BUDGET: 1.20–1.30 CRORE\n💵 ON CASH\n\n📍 SEHAR\n📍 RAHAT\n📍 NISHAT\n📍 PHASE 4\n\nAL REHMAN ESTATE\nABDUL BASIT AWAN\n📞 0327-3719109"
+}

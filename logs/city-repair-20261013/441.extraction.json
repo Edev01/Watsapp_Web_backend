@@ -1,0 +1,40 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "REQUIREMENT – 1,000 SQ. YARDS OPEN PLOT\nLocation: DHA Phase VI, between Khayaban-e-Hafiz and Saba Avenue\nBudget: Up to PKR 25 Crore",
+        "kind": "REQUIREMENT",
+        "purpose": null,
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 6, between Khayaban-e-Hafiz and Saba Avenue",
+        "phase": 6,
+        "place_tags": [
+          "DHA",
+          "Phase 6"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "1,000 SQ. YARDS",
+        "size_value": 1000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "Up to PKR 25 Crore",
+        "price_value": 250000000,
+        "price_min": null,
+        "price_max": 250000000,
+        "price_basis": null,
+        "contact_numbers": [],
+        "agent_name": "HAZRAT RAHEEM PROPERTIES",
+        "summary": "Requirement for open plot in DHA Phase VI",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "REQUIREMENT – 1,000 SQ. YARDS OPEN PLOT\n\nFront: Minimum 75 Feet\n\nLocation: DHA Phase VI, between Khayaban-e-Hafiz and Saba Avenue\n\nPreferred Location: Any suitable Street or Khayaban\n\nBudget: Up to PKR 25 Crore\n\nKindly share confirm available inventory.\n\nRegards,\nHAZRAT RAHEEM PROPERTIES"
+}

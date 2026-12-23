@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "OFFICE FOR SALE \n200 YARDS BUILDING FULL FLOOR \n2ND FLOOR WITH LIFT \nDEMAND 4.25\nRENTAL INCOME COMING 1.55\nAT DHA PHASE 2 EXTENSION 22 COMMERCIAL STREET",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "OFFICE",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 2 Extension, 22 Commercial Street",
+        "phase": 2,
+        "place_tags": [
+          "DHA",
+          "Phase 2 Extension",
+          "Commercial"
+        ],
+        "location_text": "DHA",
+        "street_text": "22 Commercial Street",
+        "size": "200 YARDS",
+        "size_value": 200,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "DEMAND 4.25",
+        "price_value": 42500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03253435632"
+        ],
+        "agent_name": "SIMON VICTOR",
+        "summary": "Office for sale in DHA Phase 2 Extension",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "OFFICE FOR SALE \n200 YARDS BUILDING FULL FLOOR \n2ND FLOOR WITH LIFT \nDEMAND 4.25\nRENTAL INCOME COMING 1.55\nAT DHA PHASE 2 EXTENSION 22 COMMERCIAL STREET \nA SARMAYA PROPERTY \nSIMON VICTOR \n03253435632"
+}

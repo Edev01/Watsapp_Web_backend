@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Authorized Deal - 500 Yards Brand New House DHA Phase 8\n\n📌 19th Street Off Khy e Qasim (Prime Location)\n\nDemand 27.50 Crore",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "HOUSE",
+        "city": "Karachi",
+        "area": "DHA",
+        "vicinity": "Phase 8, 19th Street",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8",
+          "19th Street"
+        ],
+        "location_text": "DHA",
+        "street_text": "19th Street",
+        "size": "500 Yards",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "price": "Demand 27.50 Crore",
+        "price_value": 275000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0324-0883213",
+          "0332-7989103"
+        ],
+        "agent_name": "Hanzala Imran",
+        "summary": "Brand new house for sale in DHA Phase 8",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Authorized Deal - 500 Yards Brand New House DHA Phase 8 \n\n📌 19th Street Off Khy e Qasim (Prime Location)\n\n1+4 Bedrooms\nDrawing Dining \n2 powder washroom on ground floor\n1 powder washroom on 1st floor\n1 powder washroom on Roof\nFull Basement \nGym area \nLift from basement to Roof\nMarble on Roof\nProper west open \nPowder powder on every floor\nServant Quarter \nServant washroom\n2 Electric ⚡ Metres\n2 Gas Metres\n\nDemand 27.50 Crore \n\nHanzala Imran - Realtor \n0324-0883213\n0332-7989103"
+}

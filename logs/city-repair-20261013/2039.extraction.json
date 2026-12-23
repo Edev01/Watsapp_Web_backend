@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "APARTMENT FOR RENT\n2 BED DRAWING DINING \n1ST FLOOR WITH LIFT \nAT NISHAT COMMERCIAL DHA PHASE 6\nREASONABLE DEMAND 95K \nMAINTENANCE 5 thousand \nWater not included in this",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "Nishat Commercial",
+        "vicinity": "Phase 6",
+        "phase": 6,
+        "place_tags": [
+          "Nishat Commercial",
+          "Phase 6"
+        ],
+        "location_text": "Nishat Commercial",
+        "street_text": null,
+        "size": "2 BED",
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "REASONABLE DEMAND 95K",
+        "price_value": 95000,
+        "price_min": 95000,
+        "price_max": 95000,
+        "price_basis": "PER_MONTH",
+        "contact_numbers": [
+          "03253435632"
+        ],
+        "agent_name": "SIMON VICTOR",
+        "summary": "Apartment for rent in Nishat Commercial, DHA Phase 6",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "APARTMENT FOR RENT\n2 BED DRAWING DINING \n1ST FLOOR WITH LIFT \nAT NISHAT COMMERCIAL DHA PHASE 6\nREASONABLE DEMAND 95K \nMAINTENANCE 5 thousand \nWater not included in this \nA SARMAYA PROPERTY \nSIMON VICTOR \n03253435632"
+}

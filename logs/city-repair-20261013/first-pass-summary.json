@@ -1,0 +1,48 @@
+{
+  "userId": 4,
+  "model": "openai/gpt-4o-mini",
+  "total": 73,
+  "ok": 64,
+  "failed": 9,
+  "remaining": 9,
+  "stopReason": "finished",
+  "failures": [
+    {
+      "messageId": 311,
+      "reason": "No usable property extraction; existing cards retained"
+    },
+    {
+      "messageId": 789,
+      "reason": "No usable property extraction; existing cards retained"
+    },
+    {
+      "messageId": 798,
+      "reason": "Ambiguous or missing extraction match for existing card 778"
+    },
+    {
+      "messageId": 871,
+      "reason": "No usable property extraction; existing cards retained"
+    },
+    {
+      "messageId": 1532,
+      "reason": "No usable property extraction; existing cards retained"
+    },
+    {
+      "messageId": 1776,
+      "reason": "Ambiguous or missing extraction match for existing card 1796"
+    },
+    {
+      "messageId": 2038,
+      "reason": "Ambiguous or missing extraction match for existing card 2732"
+    },
+    {
+      "messageId": 4567,
+      "reason": "No usable property extraction; existing cards retained"
+    },
+    {
+      "messageId": 4597,
+      "reason": "No usable property extraction; existing cards retained"
+    }
+  ],
+  "finishedAt": "2026-10-13T09:44:39.177Z"
+}

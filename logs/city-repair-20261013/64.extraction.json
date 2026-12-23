@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Murtaza Lane-3 200 + 200 (Corner, Next to corner) Near Parking",
+        "kind": "OFFER",
+        "purpose": null,
+        "property_type": "OTHER",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 8, Murtaza Lane 3",
+        "phase": 8,
+        "place_tags": [
+          "Phase 8",
+          "Murtaza Lane 3"
+        ],
+        "location_text": null,
+        "street_text": "Murtaza Lane 3",
+        "size": "200 + 200",
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0300-0195922",
+          "0300-0195921"
+        ],
+        "agent_name": "Hafiz Taha Khan",
+        "summary": null,
+        "confidence": 0
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Property Prime Time\nDHA Phase-8\n\nMurtaza Lane-3\n200 + 200\n(Corner, Next to corner)\nNear Parking\n\nHafiz Taha Khan\nProperty Prime Time\nCall : 0300-0195922\nWhatsApp : 0300-0195921"
+}

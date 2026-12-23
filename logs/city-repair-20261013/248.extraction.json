@@ -1,0 +1,45 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "P 20 Golf City Road 11 West Open Plot # 50-s Demand 110",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "Golf City",
+        "vicinity": "Phase 20, Road 11",
+        "phase": 20,
+        "place_tags": [
+          "Golf City",
+          "Phase 20"
+        ],
+        "location_text": "Golf City",
+        "street_text": "Road 11",
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 110",
+        "price_value": 11000000,
+        "price_min": 11000000,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0333-2173625",
+          "0310-2019554",
+          "0300-3398039",
+          "0335-8218847"
+        ],
+        "agent_name": "Mubashir Estate",
+        "summary": "Plot for sale in Golf City, Phase 20",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "P 20 \nGolf City \nRoad 11\nWest Open \nPlot # 50-s\nDemand 110\nMubashir Estate \n0333-2173625\n0310-2019554\n0300-3398039\n0335-8218847\n@all"
+}

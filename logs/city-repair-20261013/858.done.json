@@ -1,0 +1,14 @@
+{
+  "messageId": 858,
+  "model": "openai/gpt-4o-mini",
+  "cities": [
+    null
+  ],
+  "updated": 1,
+  "inserted": 0,
+  "ids": [
+    834
+  ],
+  "finishedAt": "2026-10-13T09:42:20.169Z",
+  "cityEvidenceReview": "source_text_review"
+}

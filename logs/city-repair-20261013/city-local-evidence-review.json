@@ -1,0 +1,45 @@
+{
+  "method": "source_text_review",
+  "reason": "No city name or abbreviation is stated in the original message",
+  "previous_city": "Karachi",
+  "city": null,
+  "reviewed_at": "2026-10-13T09:54:09.838Z",
+  "updated": [
+    {
+      "id": 2894,
+      "whatsapp_message_id": 2347
+    },
+    {
+      "id": 2877,
+      "whatsapp_message_id": 2356
+    },
+    {
+      "id": 2780,
+      "whatsapp_message_id": 2360
+    },
+    {
+      "id": 1600,
+      "whatsapp_message_id": 1634
+    },
+    {
+      "id": 1582,
+      "whatsapp_message_id": 1615
+    },
+    {
+      "id": 1186,
+      "whatsapp_message_id": 1208
+    },
+    {
+      "id": 834,
+      "whatsapp_message_id": 858
+    },
+    {
+      "id": 621,
+      "whatsapp_message_id": 651
+    },
+    {
+      "id": 94,
+      "whatsapp_message_id": 109
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "1000 Yards phase 6\n32 cr",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 6, 8th Street",
+        "phase": 6,
+        "place_tags": [
+          "Phase 6",
+          "8th Street"
+        ],
+        "location_text": null,
+        "street_text": "8th Street",
+        "size": "1000 Yards",
+        "size_value": 1000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "32 cr",
+        "price_value": 320000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [],
+        "agent_name": "Asad Aim Enterprises",
+        "summary": "1000 Yards plot for sale in Phase 6",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "8th st \n1000 Yards phase 6 \n32 cr"
+}

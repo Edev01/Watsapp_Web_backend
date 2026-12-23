@@ -1,0 +1,44 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "en",
+    "listings": [
+      {
+        "listing_excerpt": "For Sale Bahria Rwp\n\nSector F3\n\nBoulevard Back Plot\nIn Starting Series\nStreet 1 Plot",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Sector F3, Boulevard Back Plot, Street 1",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Sector F3",
+          "Boulevard Back Plot",
+          "Street 1"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": "Street 1",
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0334 1531 747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": null,
+        "confidence": 0
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "For Sale Bahria Rwp \r\n\r\nSector F3 \r\n\r\nBoulevard Back Plot \r\nIn Starting Series \r\nStreet 1 Plot\r\n\r\nSheikh Sameem \r\n0334 1531 747"
+}

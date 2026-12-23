@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "BRAND NEW 1000 YARDS BUNGALOW FOR SALE - DHA PHASE-8 (FURNISHED) KHAYABAN-E-GHALIB B/W SHAHEEN AND SHUJAAT",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Khayaban-e-Ghalib, Phase 8",
+        "phase": 8,
+        "place_tags": [
+          "DHA",
+          "Phase 8",
+          "Khayaban-e-Ghalib"
+        ],
+        "location_text": "Khayaban-e-Ghalib",
+        "street_text": null,
+        "size": "1000 yards",
+        "size_value": 1000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0336-0212666"
+        ],
+        "agent_name": "Shayan Realtor",
+        "summary": "Brand new furnished bungalow for sale in DHA Phase 8.",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "BRAND NEW 1000 YARDS BUNGALOW FOR SALE - DHA PHASE-8 (FURNISHED)\n\nKHAYABAN-E-GHALIB B/W SHAHEEN AND SHUJAAT\n\n2+4 BEDROOMS - FULL BASEMENT - POOL - SAUNA - GYM - SNOOKER - THEATER ROOM\n\nPAK REAL ESTATE\n 0336-0212666"
+}

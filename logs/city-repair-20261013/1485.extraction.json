@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "RENT BUNGALOW 500 YDS OFF KHA BHARIA PHASE V NEAR SABA AVENUE WILL MAINTAIN 2+4 BEDROOMS 2 LOUNGE DRAWING ROOM DINING ROOM 2 KITCHEN 1 DIRTY KITCHEN 2 CARS PARKING GARDEN AND ETC DEMAND 6 LACS",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 5, Near Saba Avenue",
+        "phase": 5,
+        "place_tags": [
+          "Phase 5",
+          "Bungalow"
+        ],
+        "location_text": "Khayaban-e-Bahria",
+        "street_text": null,
+        "size": "500 YDS",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "DEMAND 6 LACS",
+        "price_value": 600000,
+        "price_min": 600000,
+        "price_max": 600000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03212526365"
+        ],
+        "agent_name": "MASROOR MUNIM",
+        "summary": "Bungalow for rent in Phase 5",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "RENT \nBUNGALOW \n500 YDS \nOFF KHA BHARIA\nPHASE V NEAR SABA AVENUE \nWILL MAINTAIN \n2+4 BEDROOMS \n2 LOUNGE \nDRAWING ROOM \nDINING ROOM \n2 KITCHEN \n1 DIRTY KITCHEN \n2 CARS PARKING \nGARDEN \nAND ETC\nDEMAND 6 LACS\nCONTACT \nMASROOR MUNIM \nESTATE ART\n03212526365"
+}

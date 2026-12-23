@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "SALE Defence Phase 2 Ext 400 yds Bungalow Westopen 1+3 Bedrooms 2 Kitchen 2 Lounge 3 Cars parking 1 Servant Room Around 20 years old Dm 1350",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 2 Extension",
+        "phase": 2,
+        "place_tags": [
+          "Defence Phase 2 Extension"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "400 yds",
+        "size_value": 400,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "Dm 1350",
+        "price_value": 1350000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03212526365"
+        ],
+        "agent_name": "Masroor Munim ( Estate Art)",
+        "summary": null,
+        "confidence": 0
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "SALE \nDefence Phase 2 Ext\n400 yds Bungalow\n Westopen \n1+3 Bedrooms\n2 Kitchen \n2 Lounge \n3 Cars parking \n1 Servant Room\nAround 20 years old\nDm 1350\nContact \nMasroor Munim ( Estate Art) 03212526365"
+}

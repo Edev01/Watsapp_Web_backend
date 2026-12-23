@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Studio apartment for sell\n\n2 bed lounge\n4th floor\npHs 7 ext Ayubi commercial\nDemand 75 lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "Ayubi Commercial",
+        "vicinity": "Phase 7 Extension, Ayubi Commercial",
+        "phase": 7,
+        "place_tags": [
+          "Ayubi Commercial",
+          "Phase 7 Extension"
+        ],
+        "location_text": "Ayubi Commercial",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 75 lac",
+        "price_value": 7500000,
+        "price_min": 7500000,
+        "price_max": 7500000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03231207050"
+        ],
+        "agent_name": "AR",
+        "summary": "Studio apartment for sale in Ayubi Commercial, Phase 7 Extension.",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Studio apartment for sell \n\n2 bed lounge \n4th floor \npHs 7 ext Ayubi commercial \nDemand 75 lac\n03231207050"
+}

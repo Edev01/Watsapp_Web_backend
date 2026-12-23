@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "PLOT FOR SALE AVAILABLE IN PHASE 8: 1000SQ , ZONE E , 90 FRONT , CLEAR PLOT, ATTRACTIVE PRICE, CONTACT FOR DETAILS: 0332 8285444 HORAIRA SIDDIQUI SIDDIQUI ENTERPRISE",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 8, Zone E",
+        "phase": 8,
+        "place_tags": [
+          "Phase 8",
+          "Zone E"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "1000SQ",
+        "size_value": 1000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0332 8285444"
+        ],
+        "agent_name": "HORAIRA SIDDIQUI",
+        "summary": "Plot for sale in Phase 8, Zone E",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "PLOT FOR SALE AVAILABLE IN PHASE 8:\n1000SQ , ZONE E , 90 FRONT , CLEAR PLOT, \n ATTRACTIVE PRICE,\nCONTACT FOR DETAILS:\n0332 8285444 HORAIRA SIDDIQUI \nSIDDIQUI ENTERPRISE"
+}

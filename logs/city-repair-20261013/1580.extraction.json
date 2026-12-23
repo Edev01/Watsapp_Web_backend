@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "2000 yards plot off Faisal before 26 street west open demand",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Faisal, 26th Street",
+        "phase": null,
+        "place_tags": [
+          "Faisal",
+          "26th Street"
+        ],
+        "location_text": null,
+        "street_text": "26th Street",
+        "size": "2000 yards",
+        "size_value": 2000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "demand",
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0332-3286550"
+        ],
+        "agent_name": "Usama Mangrani",
+        "summary": "2000 yards plot for sale",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "2000 yards plot off Faisal before 26 street west open demand\n\nUsama Mangrani,\n0332-3286550"
+}

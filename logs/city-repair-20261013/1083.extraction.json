@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Apartment For Sale\n\nDefence Phase V Dha Tauheed Commercial Area 2 Bedroom 900 Sqft Drawingroom Launch 3rd Floor With Mezzanine Family Building Sale Demand 1.20 Lac For More Details On Call",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": "DHA Tauheed Commercial",
+        "vicinity": "Phase 5",
+        "phase": 5,
+        "place_tags": [
+          "DHA Tauheed Commercial",
+          "Phase 5"
+        ],
+        "location_text": "DHA Tauheed Commercial",
+        "street_text": null,
+        "size": "900 Sqft",
+        "size_value": 900,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": "1.20 Lac",
+        "price_value": 120000,
+        "price_min": 120000,
+        "price_max": 120000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321 3811770"
+        ],
+        "agent_name": "Wahab Azan Corporation",
+        "summary": "2 Bedroom apartment for sale in DHA Phase V",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Apartment For Sale\n\nDefence Phase V Dha Tauheed Commercial Area 2 Bedroom 900 Sqft Drawingroom Launch 3rd Floor With Mezzanine Family Building Sale Demand 1.20 Lac For More Details On Call\n\nContact Wahab Azan Corporation\n0321 3811770"
+}

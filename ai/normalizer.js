@@ -246,21 +246,16 @@ async function persistExtraction(job, extraction, model, provider) {
   try {
     await fillMissingPhases(db, rows);
   } catch (err) {
-    console.info(`[extract] google missing-phase fill skipped: ${String(err.message || err).slice(0, 120)}`);
+    console.info(`[extract] written phase fill skipped: ${String(err.message || err).slice(0, 120)}`);
   }
   try {
-    const { fillBtkNamedPrecincts } = require('./btkPrecincts');
-    await fillBtkNamedPrecincts(rows);
-  } catch (_) { /* named BTK precinct lookup is optional */ }
-  try {
-    const { resolveMultiPhaseRows, geocodeUnpinned } = require('../phaseTerritory');
+    const { resolveMultiPhaseRows } = require('../phaseTerritory');
     const collapsed = await resolveMultiPhaseRows(rows);
     if (collapsed.targets) {
       console.info(`[phase] one phase for ${collapsed.targets} listing(s): google ${collapsed.google}, area ${collapsed.area}, saved ${collapsed.saved}`);
     }
-    await geocodeUnpinned(db, rows);
   } catch (err) {
-    console.info(`[extract] area pin geocode skipped: ${String(err.message || err).slice(0, 120)}`);
+    console.info(`[extract] area phase pin skipped: ${String(err.message || err).slice(0, 120)}`);
   }
   const saved = await saveMessageRows(db, job.id, rows);
   const props = rows.filter((r) => r.is_property).length;

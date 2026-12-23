@@ -1,0 +1,581 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "P-1078@270 Lac Complete File 💯 Confirm",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "270 Lac",
+        "price_value": 27000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot P-1078 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "P623@255 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "255 Lac",
+        "price_value": 25500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot P623 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "E-868@ 225 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "225 Lac",
+        "price_value": 22500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot E-868 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "E-987@ 225 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "225 Lac",
+        "price_value": 22500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot E-987 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "E-30@340 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "340 Lac",
+        "price_value": 34000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot E-30 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "E.760@335 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "335 Lac",
+        "price_value": 33500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot E.760 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "D.1088@900 Lac 150' Road",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "900 Lac",
+        "price_value": 90000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot D.1088 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "Q-33@320 Lac Complete File in Hand",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "320 Lac",
+        "price_value": 32000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot Q-33 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "M-336@298 Lac Almost",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "298 Lac",
+        "price_value": 29800000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot M-336 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "L-185@310 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "310 Lac",
+        "price_value": 31000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot L-185 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "J-237@165 Lac 10Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "10 Marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "price": "165 Lac",
+        "price_value": 16500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot J-237 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "J-3203@145 Lac 10Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "10 Marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "price": "145 Lac",
+        "price_value": 14500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot J-3203 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "R-1403@105 Lac",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "price": "105 Lac",
+        "price_value": 10500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot R-1403 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "J-43@70 Lac 5Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "5 Marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "price": "70 Lac",
+        "price_value": 7000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot J-43 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "J-183@90 Lac Almost 5Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "5 Marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "price": "90 Lac",
+        "price_value": 9000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot J-183 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "J-316@100 Lac 5Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "5 Marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "price": "100 Lac",
+        "price_value": 10000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot J-316 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "J-574@85 Lac 5Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "5 Marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "price": "85 Lac",
+        "price_value": 8500000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot J-574 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "J-2863@80 Lac 5Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "5 Marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "price": "80 Lac",
+        "price_value": 8000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot J-2863 for sale",
+        "confidence": 1
+      },
+      {
+        "listing_excerpt": "J-2918@78 Lac 5Marla",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": "DHA",
+        "vicinity": "Phase 9 Prism",
+        "phase": 9,
+        "place_tags": [
+          "DHA",
+          "Phase 9 Prism"
+        ],
+        "location_text": "DHA",
+        "street_text": null,
+        "size": "5 Marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "price": "78 Lac",
+        "price_value": 7800000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321-4178326"
+        ],
+        "agent_name": "Imran Arshad",
+        "summary": "Plot J-2918 for sale",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "DHA PHASE 9 Prism\nAll Plots, Direct With Owner\n\nP-1078@270 Lac Complete File 💯 Confirm\nP623@255 Lac\nE-868@ 225 Lac \nE-987@ 225 Lac\nE-30@340 Lac\nE.760@335 Lac\nD.1088@900 Lac 150' Road\nQ-33@320 Lac Complete File in Hand\nM-336@298 Lac Almost\nL-185@310 Lac\nJ-237@165 Lac 10Marla\nJ-3203@145 Lac 10Marla\nR-1403@105 Lac\nJ-43@70 Lac 5Marla\nJ-183@90 Lac Almost 5Marla\nJ-316@100 Lac 5Marla\nJ-574@85 Lac 5Marla\nJ-2863@80 Lac 5Marla\nJ-2918@78 Lac 5Marla\n\nImran Arshad\nCall& Whatsapp\n0321-4178326"
+}

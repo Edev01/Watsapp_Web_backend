@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "100 YRDS STAFF PLOT ON IQBAL LANE 9 CLEAR PLOT (NO BOX)",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 8, Iqbal Lane 9",
+        "phase": 8,
+        "place_tags": [
+          "Phase 8",
+          "Staff Plot"
+        ],
+        "location_text": null,
+        "street_text": "Iqbal Lane 9",
+        "size": "100 YRDS",
+        "size_value": 100,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0321-9298581"
+        ],
+        "agent_name": "M. TAHIR",
+        "summary": "Residential staff plot for sale",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "DHA PHASE 8 RESIDENTIAL STAFF PLOT \n\n📍100 YRDS STAFF PLOT ON IQBAL LANE 9 CLEAR PLOT (NO BOX) \n\nREASONABLE PRICE\n\nAUTHORIZED DEAL\n HAFEEZ CORPORATION\nM. TAHIR\n0321-9298581"
+}

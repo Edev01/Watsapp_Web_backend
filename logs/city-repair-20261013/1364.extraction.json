@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Flat for rent phase 2 Extension 24 commercial street 2 bedroom drawing dining new kitchen new bathroom second floor only for job person small family contact Biz Enterprise Muhammad Shahpal awan 03002148566",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "FLAT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 2 Extension, 24th Commercial Street",
+        "phase": 2,
+        "place_tags": [
+          "Phase 2 Extension",
+          "Commercial"
+        ],
+        "location_text": "Commercial",
+        "street_text": "24th Commercial Street",
+        "size": "2 bedroom",
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "03002148566"
+        ],
+        "agent_name": "Muhammad Shahpal awan",
+        "summary": "Flat for rent in Phase 2 Extension",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Flat for rent phase 2 Extension 24 commercial street 2 bedroom drawing dining new kitchen new bathroom second floor only for job person small family contact Biz Enterprise Muhammad Shahpal awan 03002148566"
+}

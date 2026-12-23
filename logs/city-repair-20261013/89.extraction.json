@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "🔥 CHANCE DEAL | DUPLEX PENTHOUSE 🔥\n\n📍 Galaxy Skyline, DHA Phase 5\n📐 2,300 Sq.Ft | Tower A\n🌊 Sea + City View | ☀️ Solar Space\n🚗 Parking | 🛗 Lifts | ⚡ Generator\n💰 Demand: 4.5 Cr FINAL",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PENTHOUSE",
+        "city": null,
+        "area": "Galaxy Skyline",
+        "vicinity": "Phase 5",
+        "phase": 5,
+        "place_tags": [
+          "Galaxy Skyline",
+          "Phase 5"
+        ],
+        "location_text": "Galaxy Skyline",
+        "street_text": null,
+        "size": "2,300 Sq.Ft",
+        "size_value": 2300,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": "4.5 Cr FINAL",
+        "price_value": 45000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0325-7069757"
+        ],
+        "agent_name": "Better Homz Enterprises",
+        "summary": "Duplex penthouse for sale in Galaxy Skyline, DHA Phase 5.",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "🔥 CHANCE DEAL | DUPLEX PENTHOUSE 🔥\n\n📍 Galaxy Skyline, DHA Phase 5\n📐 2,300 Sq.Ft | Tower A\n🌊 Sea + City View | ☀️ Solar Space\n🚗 Parking | 🛗 Lifts | ⚡ Generator\n💰 Demand: 4.5 Cr FINAL\n\n📞 0325-7069757\n💬 WhatsApp: https://wa.me/923257069757\n\nBetter Homz Enterprises"
+}

@@ -466,6 +466,35 @@ test('area search keeps the named commercial and drops a similar word', () => {
     phase: 6,
     area: 'Bukhari Commercial'
   }, 'Bukhari Commercial'), true);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Khayaban-e-Bukhari' }, 'Bukhari Commercial'), false);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Bukhari Commercial' }, 'Khayaban-e-Bukhari'), false);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Khayaban-e-Bukhari' }, 'Khayaban-e-Bukhari'), true);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Bukhari Commercial' }, 'Bukhari'), true);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Khayaban-e-Bukhari' }, 'Bukhari'), true);
+  assert.equal(areaQueryKeeps({ phase: 5, area: 'Saba Avenue' }, 'Saba Commercial'), false);
+  assert.equal(areaQueryKeeps({ phase: 5, area: 'Saba Commercial' }, 'Saba Avenue'), false);
+  assert.equal(areaQueryKeeps({ phase: 5, area: 'Saba Avenue' }, 'Saba'), true);
+  assert.equal(areaQueryKeeps({ phase: 5, area: 'Saba Commercial' }, 'Saba'), true);
+  assert.equal(areaQueryKeeps({
+    phase: 6,
+    area: 'Khayaban-e-Muhafiz',
+    vicinity: 'Near Saba Avenue'
+  }, 'Saba Avenue'), false);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Khayaban-e-Seher' }, 'Seher'), true);
+  assert.equal(areaQueryKeeps({ phase: 7, area: 'Seher Commercial' }, 'Seher'), true);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Khayaban-e-Seher' }, 'Seher Commercial'), false);
+  assert.equal(areaQueryKeeps({ phase: 7, area: 'Seher Commercial' }, 'Khayaban-e-Seher'), false);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Ittehad Commercial' }, 'Ittehad'), true);
+  assert.equal(areaQueryKeeps({ phase: 7, area: 'Khayaban-e-Ittehad' }, 'Ittehad'), true);
+  assert.equal(areaQueryKeeps({ phase: 6, area: 'Ittehad Commercial' }, 'Khayaban-e-Ittehad'), false);
+  assert.equal(areaQueryKeeps({ area: 'Main Kh Ittehad' }, 'Khayaban-e-Ittehad'), true);
+  assert.equal(areaQueryKeeps({ area: 'Commercial', vicinity: 'Khayaban-e-Shaheen' }, 'Shaheen Commercial'), false);
+  assert.equal(areaQueryKeeps({
+    area: 'Commercial',
+    vicinity: 'Khayaban-e-Shaheen',
+    location_text: 'Commercial',
+    street_text: 'Main Khayaban-e-Shaheen'
+  }, 'Shaheen Commercial'), false);
 });
 
 test('khadda names search as one area and ittehad commercial includes flats and com', () => {

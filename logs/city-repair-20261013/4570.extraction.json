@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "For Sale\n\nBahria TOWN Rawalpindi\nPhase 8\n\nPrime Location Of\nBlock Lake View\n\nLane No 9\nPlot in 12 Series\n\nDemand 190\nCash Offer Required",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Phase 8, Block Lake View, Lane 9",
+        "phase": 8,
+        "place_tags": [
+          "Bahria Town",
+          "Phase 8",
+          "Block Lake View"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": "Lane 9",
+        "size": "Plot in 12 Series",
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 190",
+        "price_value": 19000000,
+        "price_min": 19000000,
+        "price_max": 19000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0334 1531 747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Plot for sale in Bahria Town Phase 8",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "For Sale \r\n\r\nBahria TOWN Rawalpindi \r\nPhase 8 \r\n\r\nPrime Location Of \r\nBlock Lake View \r\n\r\nLane No 9 \r\nPlot in 12 Series \r\n\r\nDemand 190 \r\nCash Offer Required \r\n\r\nSheikh Sameem \r\n0334 1531 747 watsapp"
+}

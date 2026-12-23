@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Sector 12G plot for sale Dem 26",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Sector 12G",
+        "phase": null,
+        "place_tags": [
+          "Sector 12G"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Dem 26",
+        "price_value": 2600000,
+        "price_min": 2600000,
+        "price_max": 2600000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03222179282"
+        ],
+        "agent_name": "Ammar sunny",
+        "summary": "Plot for sale in Sector 12G",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Sector 12G plot for sale Dem 26\nA Sarmaya property Ammar sunny 03222179282"
+}

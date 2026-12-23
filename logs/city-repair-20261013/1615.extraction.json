@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "1-Bed Apartment in Emaar | Demand: 4.70 Cr",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": "Karachi",
+        "area": "Emaar",
+        "vicinity": null,
+        "phase": null,
+        "place_tags": [
+          "Emaar"
+        ],
+        "location_text": "Emaar",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "4.70 Cr",
+        "price_value": 47000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0321 8229922"
+        ],
+        "agent_name": "Hammad Nadeem",
+        "summary": "1-Bed Apartment for sale in Emaar",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "1-Bed Apartment in Emaar | Demand: 4.70 Cr\n\n0321 8229922\nHammad Nadeem"
+}

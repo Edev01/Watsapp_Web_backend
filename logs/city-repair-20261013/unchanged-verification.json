@@ -1,0 +1,11 @@
+{
+  "verifiedAt": "2026-10-13T09:27:47.180Z",
+  "model": "openai/gpt-4o-mini",
+  "messages": 73,
+  "originalCards": 73,
+  "currentCards": 73,
+  "successfulMessages": 0,
+  "remaining": 73,
+  "changedIds": [],
+  "completedFiles": 0
+}

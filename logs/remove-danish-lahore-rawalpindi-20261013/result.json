@@ -1,0 +1,36 @@
+{
+  "userId": 4,
+  "removed": 6,
+  "byCity": {
+    "Rawalpindi": 5,
+    "Lahore": 1
+  },
+  "placeholders": [
+    {
+      "id": 36824,
+      "whatsapp_message_id": 789
+    },
+    {
+      "id": 36825,
+      "whatsapp_message_id": 4567
+    },
+    {
+      "id": 36826,
+      "whatsapp_message_id": 4570
+    },
+    {
+      "id": 36827,
+      "whatsapp_message_id": 4580
+    },
+    {
+      "id": 36828,
+      "whatsapp_message_id": 4597
+    },
+    {
+      "id": 36829,
+      "whatsapp_message_id": 12203
+    }
+  ],
+  "backup": "logs/remove-danish-lahore-rawalpindi-20261013/before.json",
+  "finishedAt": "2026-10-13T10:02:57.589Z"
+}

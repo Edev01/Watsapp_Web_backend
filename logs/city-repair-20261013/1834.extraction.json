@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "DEFENCE PH 6. , 1000 YARDS PLOT NEAR GHAZI 90 FRONT PLOT, BEST FOR GENUINE CONSUMER TOP LOCATION BARGAIN PRICE...",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 6, Near Ghazi",
+        "phase": 6,
+        "place_tags": [
+          "Defence Phase 6",
+          "Phase 6"
+        ],
+        "location_text": "Defence",
+        "street_text": null,
+        "size": "1000 yards",
+        "size_value": 1000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "03212489906"
+        ],
+        "agent_name": "JAVED",
+        "summary": "1000 yards plot for sale in Defence Phase 6 near Ghazi.",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "CHANCE DEAL\n\nDEFENCE PH 6. , 1000 YARDS PLOT \nNEAR GHAZI\n90 FRONT PLOT,\nBEST FOR GENUINE CONSUMER \nTOP LOCATION \nBARGAIN PRICE...\n\nONLY CALLS FOR ANY QUERRY \n\nJAVED \n03212489906."
+}

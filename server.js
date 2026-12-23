@@ -10,11 +10,11 @@ const { authenticateToken, isAdmin } = require('./middleware');
 const billing = require('./billing');
 const safepayClient = require('./safepayClient');
 const { listUsers, getUserDetail, usageSummary, parseUsageQuery } = require('./adminStats');
-const { filterAndSortProperties, PROPERTY_STATUSES, normalizePropertyStatus, isValidPropertyStatus, expandLocationQuery } = require('./propertyHelper');
+const { filterAndSortProperties, PROPERTY_STATUSES, normalizePropertyStatus, isValidPropertyStatus, expandLocationQuery, appendPropertyTypeFilter } = require('./propertyHelper');
 const { userMessageFingerprint, userMessageBodyFingerprint } = require('./contentFingerprint');
 const { setExtraLocalities, correctLocalityTypos, canonicalizePlaceText, normalizePlaceKey, isKhayabanFamilyToken } = require('./pakistanLocalities');
-const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, areaSearchTarget, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr, societySearchKind, societySearchKeeps, areaQueryKeeps } = require('./smartLocationSearch');
-const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea, googleLocationsForQuery, labelsFromConfirmed, chipBelongsToPhase } = require('./ai/googlePhaseMap');
+const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, areaSearchTarget, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr, societySearchKind, societySearchKeeps, areaQueryKeeps, sabaSearchIntent, sabaSearchTerms, sabaSearchKeeps, placeKindIntent, placeKindTerms, placeKindKeeps } = require('./smartLocationSearch');
+const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea, googleLocationsForQuery, labelsFromConfirmed, chipBelongsToPhase, isKhaddaFamilyQuery, khaddaFamilySearch } = require('./ai/googlePhaseMap');
 const { postgisReady } = require('./phaseTerritory');
 const {
   interpretBtkSearch,
@@ -35,6 +35,10 @@ const { ensurePlaceRegionsSeeded } = require('./ai/placeResolver');
 const { isWeakLocation } = require('./ai/cascadeMerge');
 const { isRequirementFilter, REQUIREMENT_SQL, NON_INVENTORY_REQUIRED_SQL } = require('./ai/extract/listingKind');
 const { extractUserId } = require('./userMiddleware');
+const {
+  parseMessageReference,
+  getMessageWithNormalizedRows
+} = require('./messageNormalizedLookup');
 const { findOrCreateCanonicalChat, upsertChatsBulk, cleanText, isSystemNotificationText, isCommonJunkMessage } = require('./contactHelper');
 const {
   ensureMonitorLetter,
@@ -3011,7 +3015,7 @@ function googlePlaceSql(parsed, params) {
     }
     sql += ` AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M'`;
     sql += ` AND ${placeLine} !~* '\\mdck\\M'`;
-    sql += ` AND NOT (${placeLine} ~* '\\m(bahria[[:space:]]+town|btk|precincts?)\\M')`;
+    sql += ` AND NOT (${placeLine} ~* '\\m(bahria[[:space:]]+town|btk|precincts?|bahria[[:space:]]+hills?)\\M')`;
     // P8 is a precinct. Phase / Ph on the same place line stays in this phase.
     sql += ` AND NOT (${placeLine} ~* '(^|[^[:alnum:]])p[[:space:].\\-]*[0-9]{1,2}[a-z]?([^[:alnum:]]|$)' AND ${placeLine} !~* '\\m(phase|pahse|phse|fase|ph)\\M')`;
     sql += ` AND ${placeLine} !~* 'gulshan[[:space:]-]*e?[[:space:]-]*(iqbal|johar)|\\m(pechs|dhoraji|gulistan|johar|nagan|superhighway)\\M|civil[[:space:]]+lines|bahria[[:space:]]+heights?'`;
@@ -3134,9 +3138,12 @@ async function buildPropertySearchWhere(filters, userId) {
     const target = areaSearchTarget(location);
     const phaseSearch = target.family === 'dha-phase';
     const btkSearch = target.family === 'btk';
-    // A phase word is DHA. P + number or Precinct is Bahria. Anything else asks Google.
+    const kindIntent = !phaseSearch && !btkSearch ? placeKindIntent(location) : null;
+    const sabaIntent = !phaseSearch && !btkSearch && !kindIntent ? sabaSearchIntent(location) : null;
+    // A phase word is DHA. P + number or Precinct is Bahria.
+    // Commercial, avenue, and khayaban are split locally. A bare name asks Google.
     let found = { areas: [], labels: [], tokens: [] };
-    if (!phaseSearch && !btkSearch) {
+    if (!phaseSearch && !btkSearch && !kindIntent && !sabaIntent) {
       try {
         found = await googleLocationsForQuery(location) || found;
       } catch (err) {
@@ -3161,11 +3168,29 @@ async function buildPropertySearchWhere(filters, userId) {
       parsedLocation.googlePhaseAreas = [];
       parsedLocation.phaseAreaLabels = [];
       parsedLocation.queryTokens = [];
+    } else if (kindIntent) {
+      const terms = placeKindTerms(kindIntent);
+      parsedLocation.googlePhaseAreas = terms.areas;
+      parsedLocation.phaseAreaLabels = terms.labels;
+      parsedLocation.queryTokens = terms.tokens;
+      parsedLocation.placeKind = kindIntent;
+    } else if (sabaIntent) {
+      const saba = sabaSearchTerms(sabaIntent);
+      parsedLocation.googlePhaseAreas = saba.areas;
+      parsedLocation.phaseAreaLabels = saba.labels;
+      parsedLocation.queryTokens = saba.tokens;
+      parsedLocation.sabaIntent = sabaIntent;
     } else {
       const areas = Array.isArray(found.areas) ? found.areas.filter((name) => String(name || '').trim()) : [];
       parsedLocation.googlePhaseAreas = areas.length ? areas : [location];
       parsedLocation.phaseAreaLabels = Array.isArray(found.labels) ? found.labels : [];
       parsedLocation.queryTokens = Array.isArray(found.tokens) ? found.tokens : [];
+      if (isKhaddaFamilyQuery(location)) {
+        const family = khaddaFamilySearch();
+        parsedLocation.googlePhaseAreas = [...new Set([...(parsedLocation.googlePhaseAreas || []), ...family.areas])];
+        parsedLocation.queryTokens = family.tokens;
+        if (!parsedLocation.phaseAreaLabels.length) parsedLocation.phaseAreaLabels = family.labels;
+      }
     }
     regionClass = {
       mode: parsedLocation.regionMode,
@@ -3197,8 +3222,7 @@ async function buildPropertySearchWhere(filters, userId) {
   } else if (listingKind === 'OFFER') {
     queryText += ` AND UPPER(COALESCE(n.listing_kind, 'OFFER')) = 'OFFER'`;
   } else if (propertyType && propertyType.toLowerCase() !== 'all' && !/^requirement/i.test(propertyType)) {
-    params.push(`%${propertyType}%`);
-    queryText += ` AND COALESCE(n.property_type, '') ILIKE $${params.length}`;
+    queryText = appendPropertyTypeFilter(queryText, params, propertyType);
   }
 
   const priceFlagged = filters.priceFlagged === true || filters.price_flagged === true
@@ -3599,7 +3623,11 @@ function narrowSearchRows(rows, parsedLocation, regionClass, filters) {
     next = next.filter((row) => societySearchKeeps(row, societyKind));
   }
 
-  if (parsedLocation && parsedLocation.regionMode === 'google' && Array.isArray(parsedLocation.queryTokens) && parsedLocation.queryTokens.length) {
+  if (parsedLocation && parsedLocation.placeKind) {
+    next = next.filter((row) => placeKindKeeps(row, parsedLocation.placeKind));
+  } else if (parsedLocation && parsedLocation.sabaIntent) {
+    next = next.filter((row) => sabaSearchKeeps(row, parsedLocation.sabaIntent));
+  } else if (parsedLocation && parsedLocation.regionMode === 'google' && Array.isArray(parsedLocation.queryTokens) && parsedLocation.queryTokens.length) {
     const tokens = parsedLocation.queryTokens;
     next = next.filter((row) => {
       const text = [row?.area, row?.vicinity, row?.city, row?.location_text, row?.street_text, ...(row?.place_tags || [])]
@@ -4142,6 +4170,27 @@ app.get('/api/properties', handlePropertyFilter);
   app.get(path, handleDashboardSearch);
 });
 
+/**
+ * GET /api/messages/normalized?referenceId=<whatsapp_messages.id>
+ * Open lookup. No token. Also accepts reference_id, messageId, message_id, or id.
+ * Returns the raw WhatsApp body and every normalized row for that message.
+ * One listing → one entry. Multi-listing → one entry per saved offer.
+ */
+app.get('/api/messages/normalized', async (req, res) => {
+  const reference = parseMessageReference(req.query);
+  if (!reference) {
+    return sendResponse(res, 400, true, null, 'referenceId is required');
+  }
+  try {
+    const data = await getMessageWithNormalizedRows(db, { reference });
+    if (!data) return sendResponse(res, 404, true, null, 'Message not found');
+    return sendResponse(res, 200, false, data, 'Message and normalized rows retrieved');
+  } catch (err) {
+    console.error('Message normalized lookup error:', err);
+    return sendResponse(res, 500, true, null, err.message || 'Server error');
+  }
+});
+
 /** Allowed property listing statuses */
 app.get('/api/properties/statuses', (req, res) => {
   return sendResponse(
@@ -4179,6 +4228,13 @@ app.get('/api/places/suggest', authenticateToken, async (req, res) => {
 
   if (uniqTerms.some((t) => isKhayabanFamilyToken(t))) {
     uniqTerms.push('khayaban');
+  }
+  if (isKhaddaFamilyQuery(rawQ) || isKhaddaFamilyQuery(canonQ)) {
+    uniqTerms.push(...khaddaFamilySearch().areas);
+  }
+  const sabaIntent = sabaSearchIntent(rawQ) || sabaSearchIntent(canonQ);
+  if (sabaIntent) {
+    uniqTerms.push(...sabaSearchTerms(sabaIntent).areas);
   }
   const searchTerms = [...new Set(uniqTerms)];
 
@@ -4222,8 +4278,7 @@ app.get('/api/places/suggest', authenticateToken, async (req, res) => {
       filterSql += ` AND (n.city ILIKE $${params.length} OR n.area ILIKE $${params.length} OR n.vicinity ILIKE $${params.length})`;
     }
     if (propertyType && propertyType.toLowerCase() !== 'all') {
-      params.push(`%${propertyType}%`);
-      filterSql += ` AND COALESCE(n.property_type, '') ILIKE $${params.length}`;
+      filterSql = appendPropertyTypeFilter(filterSql, params, propertyType);
     }
     if (propertySubType && !['any', 'standard', ''].includes(propertySubType.toLowerCase())) {
       params.push(`%${propertySubType}%`);

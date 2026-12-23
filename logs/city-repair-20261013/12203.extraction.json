@@ -1,0 +1,444 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "1- Rose Garden Plot No 25 Cash offer Required",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Rose Garden",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Rose Garden"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Cash offer Required",
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Plot for sale in Rose Garden, Bahria Town.",
+        "confidence": 0.8
+      },
+      {
+        "listing_excerpt": "2- Precent 5 5marla IDN File Offer Required",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Precent 5",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Precent 5"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": "5 marla",
+        "size_value": null,
+        "size_unit": "MARLA",
+        "dimensions_text": null,
+        "price": "Offer Required",
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "5 marla IDN file for sale in Precent 5, Bahria Town.",
+        "confidence": 0.8
+      },
+      {
+        "listing_excerpt": "3- Awami 3 FIrst Floor Available Keys In Hand Demand 48",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PORTION",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Awami 3",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Awami 3"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 48",
+        "price_value": 4800000,
+        "price_min": 4800000,
+        "price_max": 4800000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "First floor available for sale in Awami 3, Bahria Town.",
+        "confidence": 0.9
+      },
+      {
+        "listing_excerpt": "4- Awami 3 2nd Floor Available 500 Series",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PORTION",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Awami 3",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Awami 3"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Second floor available in 500 series, Awami 3, Bahria Town.",
+        "confidence": 0.7
+      },
+      {
+        "listing_excerpt": "5- Required Bahria Town Phase 1 To Phase 7 10marla Used House To Purchased(خریدنےکے لیے)",
+        "kind": "REQUIREMENT",
+        "purpose": null,
+        "property_type": "HOUSE",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Phase 1 To Phase 7",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": "10 marla",
+        "size_value": 10,
+        "size_unit": "KANAL",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Looking for a 10 marla used house in Bahria Town.",
+        "confidence": 0.8
+      },
+      {
+        "listing_excerpt": "6- F1 Pair Plots In 120 Series Possession Utility Paid Demand 125",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "F1",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "F1"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 125",
+        "price_value": 12500000,
+        "price_min": 12500000,
+        "price_max": 12500000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "F1 pair plots available for sale in 120 series, Bahria Town.",
+        "confidence": 0.9
+      },
+      {
+        "listing_excerpt": "7- F1 Plot in 560 Series Possession Utility Paid Offer Required",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "F1",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "F1"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Offer Required",
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "F1 plot available for sale in 560 series, Bahria Town.",
+        "confidence": 0.8
+      },
+      {
+        "listing_excerpt": "8- Umer Block Plot In 90 Series Demand 95",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Umer Block",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Umer Block"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 95",
+        "price_value": 9500000,
+        "price_min": 9500000,
+        "price_max": 9500000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Plot available for sale in 90 series, Umer Block, Bahria Town.",
+        "confidence": 0.9
+      },
+      {
+        "listing_excerpt": "9- Awami 6 Ground Floor In 90 Series Demand 75",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PORTION",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Awami 6",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Awami 6"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 75",
+        "price_value": 7500000,
+        "price_min": 7500000,
+        "price_max": 7500000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Ground floor available for sale in 90 series, Awami 6, Bahria Town.",
+        "confidence": 0.9
+      },
+      {
+        "listing_excerpt": "10- Awami 3 First Floor 511 Series Extra Tile Work Demand 55",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PORTION",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Awami 3",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Awami 3"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 55",
+        "price_value": 5500000,
+        "price_min": 5500000,
+        "price_max": 5500000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "First floor available for sale in 511 series, Awami 3, Bahria Town.",
+        "confidence": 0.9
+      },
+      {
+        "listing_excerpt": "11- Business District Basement Shop",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "SHOP",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Business District",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Business District"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Basement shop available for sale in Business District, Bahria Town.",
+        "confidence": 0.7
+      },
+      {
+        "listing_excerpt": "12- Block E Street 22, Plot 520 series Cash Offer Required",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Block E, Street 22",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Block E"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": "Street 22",
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Cash Offer Required",
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Plot available for sale in Block E, Street 22, Bahria Town.",
+        "confidence": 0.8
+      },
+      {
+        "listing_excerpt": "13- Rafi Block Plot In 1010 series DPC Done, Double Basement Plot Offer Required",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Rafi Block",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Rafi Block"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Offer Required",
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Plot available for sale in 1010 series, Rafi Block, Bahria Town.",
+        "confidence": 0.8
+      },
+      {
+        "listing_excerpt": "14- Umer Block Brand New House Boulevard House Mostly Imported Fittings used in House Demand 350",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "HOUSE",
+        "city": "Rawalpindi",
+        "area": "Bahria Town",
+        "vicinity": "Umer Block",
+        "phase": null,
+        "place_tags": [
+          "Bahria Town",
+          "Umer Block"
+        ],
+        "location_text": "Bahria Town",
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Demand 350",
+        "price_value": 35000000,
+        "price_min": 35000000,
+        "price_max": 35000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0334 1531747"
+        ],
+        "agent_name": "Sheikh Sameem",
+        "summary": "Brand new house available for sale in Umer Block, Bahria Town.",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "For Sale \nBahria Town Rwp\n\n1- Rose Garden \nPlot No 25 \nCash offer Required \n\n2- Precent 5\n5marla IDN File \nOffer Required \n\n3- Awami 3\nFIrst Floor Available \nKeys In Hand \nDemand 48\n\n4- Awami 3 \n2nd Floor Available \n500 Series \n\n5- Required Bahria Town\n\nPhase 1 To Phase 7\n\n10marla Used House \nTo Purchased(خریدنےکے لیے)\n\nPls Share Direct & Confirm Options With Pictures VDOs\n\n6- F1 Pair Plots\nIn 120 Series\nPossession Utility Paid\nDemand 125\n\n7- F1 Plot in 560 Series\nPossession Utility Paid\nOffer Required\n\n8- Umer Block\nPlot In 90 Series\nDemand 95\n\n9- Awami 6\nGround Floor\nIn 90 Series\nDemand 75\n\n10- Awami 3\nFirst Floor\n511 Series \nExtra Tile Work\nDemand 55\n\n11- Business District\nBasement Shop\n\n12- Block E\nStreet 22, Plot 520 series\nCash Offer Required\n\n13- Rafi Block\nPlot In 1010 series\nDPC Done, Double Basement Plot\nOffer Required\n\n14- Umer Block\nBrand New House\nBoulevard House\nMostly Imported Fittings used in House\nDemand 350\n\nSheikh Sameem\n0334 1531747 watsapp"
+}

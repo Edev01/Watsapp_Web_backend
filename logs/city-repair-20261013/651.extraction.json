@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Chance Deal Available for Sale\n\nTower C | Bahria Heights\n2 Bed Apartment 6th Floor Inner Without Key\nBottom on Call",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": "Karachi",
+        "area": "Bahria Heights",
+        "vicinity": "Tower C",
+        "phase": null,
+        "place_tags": [
+          "Bahria Heights"
+        ],
+        "location_text": "Bahria Heights",
+        "street_text": null,
+        "size": "2 Bed",
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "Bottom on Call",
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "ON_CALL",
+        "contact_numbers": [
+          "03051121609"
+        ],
+        "agent_name": "Abu Bakar Baloch",
+        "summary": "2 Bed Apartment for Sale in Bahria Heights",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Auto Reply \nChance Deal Available for Sale\n\nTower C | Bahria Heights\n2 Bed Apartment 6th Floor Inner Without Key\nBottom on Call\nAbu Bakar Baloch:03051121609"
+}

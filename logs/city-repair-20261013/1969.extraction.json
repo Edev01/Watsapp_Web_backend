@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Flat FOR RENT: Nishat commercial Lane no. 12 950 square feet Asking 1 lak 33% covering PHONE NO. 03111059390",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "FLAT",
+        "city": null,
+        "area": "Nishat Commercial",
+        "vicinity": "Lane 12",
+        "phase": null,
+        "place_tags": [
+          "Nishat Commercial",
+          "Lane 12"
+        ],
+        "location_text": "Nishat Commercial",
+        "street_text": "Lane 12",
+        "size": "950 square feet",
+        "size_value": 950,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": "Asking 1 lak",
+        "price_value": 100000,
+        "price_min": 100000,
+        "price_max": 100000,
+        "price_basis": "PER_MONTH",
+        "contact_numbers": [
+          "03111059390"
+        ],
+        "agent_name": "AHMER.IFTIKHAR",
+        "summary": "Flat for rent in Nishat Commercial",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Flat FOR RENT:\nNishat commercial \nLane no. 12\n950 square feet \nAsking 1 lak\n33% covering \nPHONE NO. 03111059390"
+}

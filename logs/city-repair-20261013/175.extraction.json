@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Dha phase VIII 600 yards 22nd street \nDemolished house \ndemand 24 \nDIRECT DEAL \nChance Deal",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "HOUSE",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 8, 22nd Street",
+        "phase": 8,
+        "place_tags": [
+          "Defence Phase 8",
+          "22nd Street"
+        ],
+        "location_text": null,
+        "street_text": "22nd Street",
+        "size": "600 yards",
+        "size_value": 600,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "demand 24",
+        "price_value": 24000000,
+        "price_min": 24000000,
+        "price_max": 24000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03212426149"
+        ],
+        "agent_name": "JAHANGIR MUNIM",
+        "summary": "Demolished house for sale in Phase 8",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Dha phase VIII 600 yards 22nd street \nDemolished house \ndemand 24 \nDIRECT DEAL \nChance Deal \nJAHANGIR MUNIM\n03212426149"
+}

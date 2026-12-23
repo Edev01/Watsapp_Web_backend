@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "Bungalow Available For Sale\n500 Yards Phase Vii Saadi \n1+4 Bedrooms DD Tile Flooring \nWith Basement \nDemand 14 Cor\n8 Car Parking",
+        "kind": "OFFER",
+        "purpose": "SALE",
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 7, Khayaban Saadi",
+        "phase": 7,
+        "place_tags": [
+          "Bungalow",
+          "Phase 7",
+          "Khayaban Saadi"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "500 Yards",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "Demand 14 Cor",
+        "price_value": 140000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "03007663054"
+        ],
+        "agent_name": "Raja Maqbool",
+        "summary": "Bungalow for sale in Phase 7 Saadi",
+        "confidence": 0.9
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Bungalow Available For Sale\n500 Yards Phase Vii Saadi \n1+4 Bedrooms DD Tile Flooring \nWith Basement \nDemand 14 Cor\n8 Car Parking \nContact Us \nRaja Maqbool Azlan Property Network\n03007663054"
+}

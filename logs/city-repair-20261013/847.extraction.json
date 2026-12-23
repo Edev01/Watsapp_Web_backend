@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "🏡 FOR RENT | DHA PHASE 6 – NEAR HILAL PARK ✨\n🏠 500 Sq. Yards | Fully Renovated Bungalow\n🛏️ 4 Bedrooms | 4 En-Suite Baths + Powder Room\n🛋️ Semi-Furnished | Drawing, Living & Dining Areas\n📚 Study Room | Basement/Maid’s Room\n🌿 Landscaped Garden | Patio | Terrace\n☀️ 10kW Solar | 📹 CCTV | 🚨 Alarm System\n🚗 2-Car Parking\n💰 Rent: PKR 675,000 + Company Tax\nTaxes Extra\n🌍 For Foreign Nationals, Embassies, MNCs, Banks & Corporate Clients Only",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "BUNGALOW",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 6, near Hilal Park",
+        "phase": 6,
+        "place_tags": [
+          "Defence Phase 6",
+          "Bungalow"
+        ],
+        "location_text": "Defence",
+        "street_text": null,
+        "size": "500 Sq. Yards",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "PKR 675,000 + Company Tax",
+        "price_value": 675000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "PER_MONTH",
+        "contact_numbers": [
+          "0328-2497908"
+        ],
+        "agent_name": "Ali Raza",
+        "summary": "Fully renovated bungalow for rent in DHA Phase 6.",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "🏡 FOR RENT | DHA PHASE 6 – NEAR HILAL PARK ✨\n\n🏠 500 Sq. Yards | Fully Renovated Bungalow\n\n🛏️ 4 Bedrooms | 4 En-Suite Baths + Powder Room\n🛋️ Semi-Furnished | Drawing, Living & Dining Areas\n📚 Study Room | Basement/Maid’s Room\n🌿 Landscaped Garden | Patio | Terrace\n☀️ 10kW Solar | 📹 CCTV | 🚨 Alarm System\n🚗 2-Car Parking\n\n💰 Rent: PKR 675,000 + Company Tax\nTaxes Extra\n\n🌍 For Foreign Nationals, Embassies, MNCs, Banks & Corporate Clients Only\n\n📞 Ali Raza | Right Track Consultants\n📱 0328-2497908\n💬 WhatsApp: https://wa.me/923282497908"
+}

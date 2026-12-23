@@ -1,14 +1,7 @@
 /**
  * When one WhatsApp message lists several properties under one phase header,
- * ask Google which phase each named place is in. A place Google puts in a
- * different phase is saved as that phase. A phase written on that offer
- * itself is kept.
- *
- * If a listing (including a single offer) has no phase after extract, Google
- * Geocoding fills Phase N from the named place so phase search can match it.
- * BTK precincts and Clifton-only posts are skipped — those are not DHA phases.
- *
- * Key: GOOGLE_MAPS_API_KEY
+ * a known local place can replace the header phase. A phase written on that
+ * offer itself is kept. Google is not asked to fill a phase or a search tag.
  */
 const PHASE_IN_NAME = /\bphase\s*(?:\d{1,2}|[ivx]{1,5})\b/i;
 const SKIP_PLACE = /^(dha|d\.h\.a\.?|defence|defense|defance|karachi|pakistan|clifton)$/i;
@@ -84,13 +77,6 @@ async function areasForPhase(db, phaseNumber) {
     out.push(name);
   }
   return out;
-}
-
-function statedPhaseNumbers(row) {
-  const nums = new Set();
-  const bits = [row?.area, row?.vicinity, row?.location_text, row?.street_text, ...(row?.place_tags || [])];
-  for (const bit of bits) addPhaseNumbers(bit, nums);
-  return [...nums];
 }
 
 function splitPlaces(value) {
@@ -289,17 +275,23 @@ function rewriteListingPhase(row, next) {
   row.phase = next;
 }
 
+function localPlacePhase(place) {
+  const { areaOnlyPhases } = require('../phaseTerritory');
+  const phases = areaOnlyPhases({ is_property: true, area: place, listing_excerpt: place });
+  return phases.length === 1 ? phases[0] : null;
+}
+
 /**
- * Several offers under one phase header. Google's phase for a named place
+ * Several offers under one phase header. A known local phase for a named place
  * replaces the header when it is different. An offer that writes its own
- * phase keeps that phase.
+ * phase keeps that phase. Google is not asked.
  */
 async function correctSplitListingPhases(rows, lookup) {
   if (!Array.isArray(rows)) return rows;
   const props = rows.filter((row) => row && row.is_property);
   if (props.length < 2) return rows;
   const headerPhases = sharedHeaderPhases(props);
-  const ask = lookup || googlePhaseForPlace;
+  const ask = lookup || localPlacePhase;
   const cache = new Map();
   for (const row of props) {
     try {
@@ -317,7 +309,7 @@ async function correctSplitListingPhases(rows, lookup) {
         try {
           cache.set(key, await ask(place));
         } catch (err) {
-          console.info(`[extract] google phase lookup failed for "${place}": ${String(err.message || err).slice(0, 120)}`);
+          console.info(`[extract] local phase lookup failed for "${place}": ${String(err.message || err).slice(0, 120)}`);
           cache.set(key, null);
         }
       }
@@ -334,14 +326,6 @@ async function correctSplitListingPhases(rows, lookup) {
     console.info(`[extract] listing "${matchedPlace}" is Phase ${next}, not Phase ${previous == null ? 'null' : previous}`);
   }
   return rows;
-}
-
-async function googlePhaseForPlace(place) {
-  const hit = await geocodePlace(place);
-  if (!hit || hit.error === 'GOOGLE_MAPS_API_KEY missing' || /REQUEST_DENIED|API key/i.test(String(hit.error || ''))) {
-    return null;
-  }
-  return hit.phaseNumber || null;
 }
 
 function applyPhase(row, n) {
@@ -365,49 +349,24 @@ function skipGoogleDhaPhaseFill(row) {
   return false;
 }
 
+function statedPhasesInListing(row) {
+  const nums = new Set();
+  const bits = [row?.area, row?.vicinity, row?.location_text, row?.street_text, row?.listing_excerpt];
+  for (const bit of bits) addPhaseNumbers(bit, nums);
+  return [...nums];
+}
+
 /**
- * Fill phase + a "Phase N" search tag where the model left phase empty.
- * One phase written in the listing is kept. Otherwise the vicinity is sent
- * to Google Geocoding and the phase in that address is saved.
+ * Keep a phase the listing itself wrote. Do not ask Google, and do not
+ * invent a Phase N search tag from a map result.
  */
-async function fillMissingPhases(db, rows, lookup) {
+async function fillMissingPhases(_db, rows) {
   if (!Array.isArray(rows) || !rows.length) return rows;
-  if (!lookup && db) await ensurePhaseTable(db);
   for (const row of rows) {
     if (!row?.is_property || row.phase != null) continue;
     if (skipGoogleDhaPhaseFill(row)) continue;
-    const stated = statedPhaseNumbers(row);
-    if (stated.length === 1) {
-      applyPhase(row, stated[0]);
-      continue;
-    }
-    if (stated.length > 1) continue;
-    const queries = [];
-    const vicinity = String(row.vicinity || '')
-      .replace(/\bphase\s*(?:\d{1,2}|[ivx]{1,5})\b/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const vicinityKey = areaKey(vicinity);
-    if (vicinityKey.length >= 4 && !SKIP_PLACE.test(vicinityKey) && !GENERIC_PLACE.test(vicinityKey)) {
-      queries.push(vicinity);
-    }
-    for (const place of placeCandidates(row)) {
-      if (!queries.some((query) => areaKey(query) === areaKey(place))) queries.push(place);
-    }
-    for (const place of queries.slice(0, 8)) {
-      let n = null;
-      if (lookup) {
-        n = Number(await lookup(place));
-      } else {
-        const hit = await resolvePlace(db, place);
-        n = Number(hit?.phase_number);
-      }
-      if (!n) continue;
-      if (applyPhase(row, n)) {
-        console.info(`[extract] Google filled Phase ${n} for "${place}"`);
-        break;
-      }
-    }
+    const stated = statedPhasesInListing(row);
+    if (stated.length === 1) applyPhase(row, stated[0]);
   }
   return rows;
 }
@@ -648,15 +607,44 @@ function phaseAreaResult(phaseNumber, names) {
 }
 
 function foldAreaKey(name) {
-  return areaKey(name).replace(/\b(toheed|touheed|tuheed)\b/g, 'tauheed').replace(/\b(bader|badr)\b/g, 'badar').replace(/\bkhada\b/g, 'khadda').replace(/\b(sehar|sahar)\b/g, 'seher').replace(/\b(bokhari)\b/g, 'bukhari').replace(/\b(itihad|ittehaad)\b/g, 'ittehad');
+  return areaKey(name).replace(/\b(toheed|touheed|tuheed)\b/g, 'tauheed').replace(/\b(bader|badr)\b/g, 'badar').replace(/\bkhada\b/g, 'khadda').replace(/\b(sehar|sahar)\b/g, 'seher').replace(/\b(bokhari)\b/g, 'bukhari').replace(/\b(itihad|ittehaad|ethad|etihad|eithad)\b/g, 'ittehad').replace(/\b(khy|khe|khyaban)\b/g, 'khayaban');
 }
 
 const GENERIC_QUERY_WORDS = new Set([
   'karachi', 'pakistan', 'dha', 'defence', 'defense', 'defance', 'city', 'town',
   'area', 'block', 'sector', 'commercial', 'market', 'phase', 'street', 'road',
   'lane', 'khayaban', 'khyaban', 'extension', 'main', 'near', 'south', 'north',
-  'east', 'west', 'avenue'
+  'east', 'west', 'avenue', 'comm'
 ]);
+
+/** Khadda Market, Stadium Commercial, and Delton/Dalton are one Phase 5 place. */
+const KHADDA_FAMILY_TERMS = [
+  'khadda market', 'khada market', 'khadda', 'khada',
+  'stadium commercial', 'stadium comm',
+  'delton commercial', 'dalton commercial', 'deltons commercial', 'daltons commercial',
+  'delton', 'dalton', 'deltons', 'daltons'
+];
+const KHADDA_FAMILY_TOKENS = [
+  'khadda', 'khada', 'stadium commercial', 'stadium comm',
+  'delton', 'dalton', 'deltons', 'daltons'
+];
+
+function isKhaddaFamilyQuery(query) {
+  const key = areaKey(query);
+  if (!key) return false;
+  if (/\b(?:khadda|khada)\b/.test(key)) return true;
+  if (/\bstadium\s+comm(?:ercial)?\b/.test(key)) return true;
+  if (/\b(?:deltons?|daltons?)\b/.test(key)) return true;
+  return false;
+}
+
+function khaddaFamilySearch() {
+  return {
+    areas: KHADDA_FAMILY_TERMS.slice(),
+    tokens: KHADDA_FAMILY_TOKENS.slice(),
+    labels: ['Khadda Market', 'Stadium Commercial', 'Delton Commercial']
+  };
+}
 
 const TOKEN_PAIRS = [
   ['tauheed', 'toheed'], ['tauheed', 'touheed'], ['tauheed', 'tuheed'],
@@ -667,10 +655,21 @@ const TOKEN_PAIRS = [
   ['ittehad', 'itihad'], ['ittehad', 'ittehaad']
 ];
 
-/** Words that identify one place. "Commercial" and "DHA" are not one of them. */
+/** Words that identify one place. A bare name stays broad. A named commercial, avenue, or khayaban stays specific. */
 function specificAreaTokens(query) {
+  if (isKhaddaFamilyQuery(query)) return khaddaFamilySearch().tokens;
   const key = foldAreaKey(query);
   if (/\bdha city\b/.test(key) || key === 'dck') return ['dha city', 'dck'];
+  const kind = /\bcommercial\b/.test(key) ? 'commercial' : /\bavenue\b/.test(key) ? 'avenue' : /\bkhayaban\b/.test(key) ? 'khayaban' : '';
+  if (kind) {
+    const names = key.split(' ').filter((word) => word.length >= 3 && !GENERIC_QUERY_WORDS.has(word) && word !== 'avenue' && !/^\d+$/.test(word));
+    if (names.length) {
+      const name = names.join(' ');
+      if (kind === 'commercial') return [`${name} commercial`, `${name} comm`];
+      if (kind === 'avenue') return [`${name} avenue`, `${name} ave`];
+      return [`khayaban e ${name}`, `khayaban ${name}`];
+    }
+  }
   const words = key.split(' ').filter((word) => word.length >= 4 && !GENERIC_QUERY_WORDS.has(word));
   const tokens = new Set(words);
   for (const word of words) {
@@ -696,6 +695,19 @@ function labelHasAreaToken(label, tokens) {
  * Neighboring commercials returned by the map stay out of the inventory query.
  */
 function specificAreaTerms(query, labels) {
+  if (isKhaddaFamilyQuery(query)) {
+    const family = khaddaFamilySearch();
+    const kept = (labels || []).filter((label) => labelHasAreaToken(label, family.tokens));
+    const areas = family.areas.slice();
+    const seen = new Set(areas.map((name) => areaKey(name)));
+    for (const label of kept) {
+      const key = areaKey(label);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      areas.push(label);
+    }
+    return { areas, labels: kept.length ? kept : family.labels, tokens: family.tokens };
+  }
   const tokens = specificAreaTokens(query);
   const kept = (labels || []).filter((label) => labelHasAreaToken(label, tokens));
   const seen = new Set();
@@ -1286,6 +1298,9 @@ function homePhaseForPlace(name) {
     if (/\bkhayaban\b/.test(key)) return 7;
     return 6;
   }
+  if (/\bshaheen\b/.test(key) && !/\bcommercial\b/.test(key)
+    && (/\bkhayaban\b/.test(key) || /\bmain\s+shaheen\b/.test(key))) return 8;
+  if (/\bkhayaban\b/.test(key) && /\brizwan\b/.test(key)) return 7;
   if (/\bgulshan\b/.test(key)) return null;
   if (/\bkhalid\b/.test(key) && /\bcommercial\b/.test(key)) return 7;
   const homes = new Set();
@@ -1325,6 +1340,8 @@ module.exports = {
   tagsFromGooglePlaces,
   specificAreaTokens,
   specificAreaTerms,
+  isKhaddaFamilyQuery,
+  khaddaFamilySearch,
   googleLocationsForPhase,
   googleLocationsForQuery,
   areasForPhase,

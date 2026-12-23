@@ -1,0 +1,41 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "roman_ur",
+    "listings": [
+      {
+        "listing_excerpt": "Req plot 500y E zone any have direct deal pls call shiraz khan property house",
+        "kind": "REQUIREMENT",
+        "purpose": null,
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "E Zone",
+        "phase": null,
+        "place_tags": [
+          "E Zone"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "500y",
+        "size_value": 500,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "03212000734"
+        ],
+        "agent_name": "shiraz khan",
+        "summary": "Looking for a plot in E Zone",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Req plot 500y E zone any have direct deal pls call shiraz khan property house My whatsapp 03212000734"
+}

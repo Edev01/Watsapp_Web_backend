@@ -1,0 +1,71 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "mixed",
+    "listings": [
+      {
+        "listing_excerpt": "2 bed Appartment for Sale dha phase 2 bank loan budget 1cr",
+        "kind": "REQUIREMENT",
+        "purpose": "SALE",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 2",
+        "phase": 2,
+        "place_tags": [
+          "Defence Phase 2"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": "budget 1cr",
+        "price_value": 10000000,
+        "price_min": 10000000,
+        "price_max": 10000000,
+        "price_basis": "TOTAL",
+        "contact_numbers": [
+          "0315-2297415"
+        ],
+        "agent_name": "Real property prime time",
+        "summary": "Urgent requirement for 2 bed apartment",
+        "confidence": 0.8
+      },
+      {
+        "listing_excerpt": "3 Bed For Rent phase 2 Kindly share your direct inventories",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "APARTMENT",
+        "city": null,
+        "area": null,
+        "vicinity": "Phase 2",
+        "phase": 2,
+        "place_tags": [
+          "Defence Phase 2"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": null,
+        "size_value": null,
+        "size_unit": null,
+        "dimensions_text": null,
+        "price": null,
+        "price_value": null,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": null,
+        "contact_numbers": [
+          "0315-2297415"
+        ],
+        "agent_name": "Real property prime time",
+        "summary": "3 bed apartment for rent",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "Urgent Required\n\n2 bed Appartment \nfor Sale \ndha phase 2 \nbank loan\nbudget 1cr \n\n3 Bed For Rent\nphase 2 \nKindly share your direct inventories \n\n0315-2297415\nReal property prime time"
+}

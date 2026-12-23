@@ -1,0 +1,42 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "roman_ur",
+    "listings": [
+      {
+        "listing_excerpt": "1000 Yard Plot Zone A Main Shujjat Plot No ?? Demand 35cr offer Required",
+        "kind": "REQUIREMENT",
+        "purpose": "SALE",
+        "property_type": "PLOT",
+        "city": null,
+        "area": null,
+        "vicinity": "Zone A, Shujjat",
+        "phase": null,
+        "place_tags": [
+          "Zone A",
+          "Shujjat"
+        ],
+        "location_text": null,
+        "street_text": null,
+        "size": "1000 Yard",
+        "size_value": 1000,
+        "size_unit": "SQ_YD",
+        "dimensions_text": null,
+        "price": "Demand 35cr",
+        "price_value": 350000000,
+        "price_min": null,
+        "price_max": null,
+        "price_basis": "UNKNOWN",
+        "contact_numbers": [
+          "0321 8229922"
+        ],
+        "agent_name": null,
+        "summary": "Looking for a plot in Zone A",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "1000 Yard Plot Zone A \nMain Shujjat \nPlot No ?? \n\nDemand 35cr offer Required \n0321 8229922"
+}

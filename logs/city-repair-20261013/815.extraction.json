@@ -1,0 +1,43 @@
+{
+  "extraction": {
+    "is_property": true,
+    "language": "roman_ur",
+    "listings": [
+      {
+        "listing_excerpt": "shope for rent\n450 sqft ground+basment \nWith Water boring \nStreet 2 \nWest open ar par \nBabar commercial phase 5 \nDemand 95k",
+        "kind": "OFFER",
+        "purpose": "RENT",
+        "property_type": "SHOP",
+        "city": null,
+        "area": "Babar Commercial",
+        "vicinity": "Phase 5, Street 2",
+        "phase": 5,
+        "place_tags": [
+          "Babar Commercial",
+          "Phase 5",
+          "Street 2"
+        ],
+        "location_text": "Babar Commercial",
+        "street_text": "Street 2",
+        "size": "450 sqft",
+        "size_value": 450,
+        "size_unit": "SQ_FT",
+        "dimensions_text": null,
+        "price": "Demand 95k",
+        "price_value": 95000,
+        "price_min": 95000,
+        "price_max": 95000,
+        "price_basis": "PER_MONTH",
+        "contact_numbers": [
+          "03233104665"
+        ],
+        "agent_name": "Zainmemon",
+        "summary": "Shop for rent in Babar Commercial Phase 5",
+        "confidence": 1
+      }
+    ]
+  },
+  "model": "gpt-4o-mini",
+  "provider": "test",
+  "cleanedText": "shope for rent\n450 sqft ground+basment \nWith Water boring \nStreet 2 \nWest open ar par \nBabar commercial phase 5 \nDemand 95k \n\nZainmemon\n03233104665\nBZ properties"
+}
