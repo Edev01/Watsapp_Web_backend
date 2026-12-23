@@ -170,8 +170,8 @@ async function processOne(msg) {
         await fillMissingPhases(require('../db'), rows);
       } catch (_) { /* optional */ }
       try {
-        const { fillBtkNamedPrecincts } = require('../ai/btkPrecincts');
-        await fillBtkNamedPrecincts(rows);
+        const { resolveMultiPhaseRows } = require('../phaseTerritory');
+        await resolveMultiPhaseRows(rows);
       } catch (_) { /* optional */ }
     }
     consecutiveQuotaFails = 0;

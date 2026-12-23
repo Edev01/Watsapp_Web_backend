@@ -139,35 +139,30 @@ test('one listing keeps the phase the model wrote', async () => {
   assert.equal(rows[0].phase, 8);
 });
 
-test('a listing with no phase asks Google with the vicinity', async () => {
-  const seen = [];
+test('a listing with no written phase is not given a Google phase tag', async () => {
   const rows = [{
     is_property: true,
     phase: null,
-    area: 'DHA Karachi',
-    vicinity: 'Rahat Commercial',
-    listing_excerpt: 'plot for sale',
+    area: 'Tower 16',
+    vicinity: 'Tower 17 facing',
+    listing_excerpt: 'Tower 16 Second floor outer Tower 17 facing',
     place_tags: []
   }];
-  await fillMissingPhases(null, rows, async (place) => {
-    seen.push(place);
-    return /rahat commercial/i.test(place) ? 6 : null;
-  });
-  assert.equal(seen[0], 'Rahat Commercial');
-  assert.equal(rows[0].phase, 6);
-  assert.ok(rows[0].place_tags.some((tag) => /phase 6/i.test(tag)));
+  await fillMissingPhases(null, rows);
+  assert.equal(rows[0].phase, null);
+  assert.deepEqual(rows[0].place_tags, []);
 });
 
-test('a single listing with no phase gets Google Phase N', async () => {
+test('a phase written on the listing is kept without Google', async () => {
   const rows = [{
     is_property: true,
     phase: null,
     area: 'Rahat Commercial',
-    vicinity: 'Rahat Commercial',
-    listing_excerpt: '500 yards Rahat Commercial for sale',
-    place_tags: ['Rahat Commercial', 'DHA']
+    vicinity: 'Phase 6',
+    listing_excerpt: '500 yards Rahat Commercial Phase 6 for sale',
+    place_tags: ['Rahat Commercial']
   }];
-  await fillMissingPhases(null, rows, async (place) => (/rahat/i.test(place) ? 6 : null));
+  await fillMissingPhases(null, rows);
   assert.equal(rows[0].phase, 6);
   assert.ok(rows[0].place_tags.some((tag) => /phase 6/i.test(tag)));
 });
@@ -180,7 +175,7 @@ test('BTK and Clifton listings are not filled with a DHA phase', async () => {
     listing_excerpt: 'BTK P10 plot',
     place_tags: ['BTK', 'Precinct 10']
   }];
-  await fillMissingPhases(null, btk, async () => 10);
+  await fillMissingPhases(null, btk);
   assert.equal(btk[0].phase, null);
 
   const clifton = [{
@@ -190,6 +185,6 @@ test('BTK and Clifton listings are not filled with a DHA phase', async () => {
     listing_excerpt: 'Clifton Block 4 house',
     place_tags: ['Clifton']
   }];
-  await fillMissingPhases(null, clifton, async () => 4);
+  await fillMissingPhases(null, clifton);
   assert.equal(clifton[0].phase, null);
 });

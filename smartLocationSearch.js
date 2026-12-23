@@ -5,6 +5,7 @@
  */
 
 const { assignTerritory, areaOnlyPhases, namedPlace, murtazaPlacePhase, polygonPlace, listingMentionsPlace, isDhaCityListing, isBahriaTownListing, isCliftonNeighborhood, isGulshanNeighborhood, isOutsideDhaNeighborhood, conflictingPlacePhases, isDhaKarachiPhaseListing, learnedPhasesFor, writtenPhase } = require('./phaseTerritory');
+const { phaseAreaList, phaseAreaLabels, listingInPhaseAreas, listingPhaseMentionText } = require('./phaseSearchAreas');
 const { interpretBtkSearch, hasPrecinctMarker } = require('./ai/btkPrecincts');
 
 const {
@@ -658,9 +659,118 @@ function namedPlaceWithoutThisPhase(row, wanted) {
   return true;
 }
 
+function phaseTokenNumber(token) {
+  return parsePhaseNumber(String(token || '').toLowerCase());
+}
+
+function bedroomAfter(text, index) {
+  return /^\s*(?:\+|(?:bed|beds|bedroom|bedrooms|bath|baths|planning|sq|yard|yards|yd|yds)\b)/i.test(String(text || '').slice(index));
+}
+
+/** 1,020 and 1,000 are sizes, so the digits after a phase comma are not more phases. */
+function phaseAmountToken(text, index, token) {
+  const raw = String(token || '');
+  if (!/^\d{1,2}$/.test(raw)) return false;
+  const source = String(text || '');
+  const after = source.slice(index + raw.length);
+  if (/^\d/.test(after) || /^,\d{3}\b/.test(after)) return true;
+  if (/,$/.test(source.slice(0, index)) && /^\d/.test(after)) return true;
+  return false;
+}
+
+function mentionedPhaseNumbers(text) {
+  const found = new Set();
+  const raw = String(text || '');
+  const token = '(?:[0-9]{1,2}|viii|vii|iii|xii|xi|ix|vi|iv|ii|x|v|i|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+  const re = new RegExp(
+    `(^|[^a-z0-9])(?:phase|pahse|phse|fase|ph)[\\s-]*(${token})((?:\\s*(?:to|and|or|&|/|,|-|\\.)\\s*(?:(?:phase|pahse|phse|fase|ph)[\\s-]*)?${token})*)`,
+    'gi'
+  );
+  let match;
+  while ((match = re.exec(raw))) {
+    const start = phaseTokenNumber(match[2]);
+    if (!start) continue;
+    const startAt = match.index + match[0].indexOf(match[2]);
+    if (phaseAmountToken(raw, startAt, match[2])) continue;
+    if (bedroomAfter(raw, startAt + String(match[2]).length)) continue;
+    found.add(start);
+    const tail = String(match[3] || '');
+    if (!tail) continue;
+    if (bedroomAfter(raw, match.index + match[0].length)) continue;
+    const nums = [];
+    const tailRe = new RegExp(token, 'gi');
+    const tailStart = match.index + match[0].length - tail.length;
+    let tailMatch;
+    while ((tailMatch = tailRe.exec(tail))) {
+      if (phaseAmountToken(raw, tailStart + tailMatch.index, tailMatch[0])) continue;
+      const n = phaseTokenNumber(tailMatch[0]);
+      if (n) nums.push({ n, end: tailMatch.index + tailMatch[0].length });
+    }
+    if (!nums.length) continue;
+    const last = nums[nums.length - 1];
+    if (bedroomAfter(tail, last.end)) continue;
+    const values = nums.map((item) => item.n);
+    const expand = /\bto\b/i.test(tail) || (values.length === 1 && /[-–]/.test(tail) && !/[,/&]|and|or/i.test(tail));
+    if (expand) {
+      const from = Math.min(start, ...values);
+      const to = Math.max(start, ...values);
+      for (let n = from; n <= to; n += 1) found.add(n);
+    } else {
+      values.forEach((n) => found.add(n));
+    }
+  }
+  for (let n = 1; n <= 12; n += 1) {
+    if (textHasPhase(raw, n)) found.add(n);
+  }
+  return found;
+}
+
+function listingMentionsWantedPhase(row, wanted) {
+  return mentionedPhaseNumbers(listingPhaseMentionText(row)).has(Number(wanted));
+}
+
+function listingMentionsOtherPhase(row, wanted) {
+  const mentioned = mentionedPhaseNumbers(listingPhaseMentionText(row));
+  for (const n of mentioned) {
+    if (n !== Number(wanted)) return true;
+  }
+  return false;
+}
+
+function listingIsForeignPhaseSociety(row) {
+  if (isDefenceViewPlace(row)) return true;
+  if (isDhaCityListing(row)) return true;
+  const cityText = listingPhaseMentionText(row);
+  if (/\bdha\s*city|\bdck\b/i.test(cityText)) return true;
+  if (/\bsector\s*[a-z0-9]/i.test(cityText)) return true;
+  if (isBahriaTownListing(row)) return true;
+  const society = listingPhaseMentionText(row);
+  if (/\bbahria\b/i.test(society) && !/khayaban[\s\-]*e?[\s\-]*bahria|khy[\s\-]*e?[\s\-]*bahria/i.test(society)) return true;
+  if (isGulshanNeighborhood(row)) return true;
+  const text = listingPhaseMentionText(row);
+  if (/\b(?:pechs|dhoraji|gulistan|florida|lahore|islamabad|rawalpindi)\b/i.test(text)) return true;
+  return false;
+}
+
+function listedPhaseSearchKeeps(row, wanted) {
+  if (listingIsForeignPhaseSociety(row)) return false;
+  if (listingMentionsWantedPhase(row, wanted)) return true;
+  if (isCliftonNeighborhood(row)) return false;
+  const place = listingPhaseMentionText(row);
+  if (/\b(?:emaar|oceanfront|creek\s+vista)\b/i.test(place)) return false;
+  if (listingInPhaseAreas(row, wanted) && !listingMentionsOtherPhase(row, wanted)) return true;
+  return false;
+}
+
 function phaseSearchKeeps(row, want, areas) {
   const wanted = Number(want);
   if (!wanted) return true;
+  if (phaseAreaList(wanted)) return listedPhaseSearchKeeps(row, wanted);
+  if (wanted !== 8) {
+    if (listingIsForeignPhaseSociety(row)) return false;
+    if (isCliftonNeighborhood(row) && !listingMentionsWantedPhase(row, wanted)) return false;
+    return listingMentionsWantedPhase(row, wanted);
+  }
   if (isDefenceViewPlace(row)) return false;
   if (isDhaCityListing(row)) return false;
   if (isBahriaTownListing(row)) return false;
@@ -726,9 +836,15 @@ function textHasPhase(text, num) {
   const alts = [String(num), roman, word].filter(Boolean).join('|');
   const re = new RegExp(
     `(^|[^a-z0-9])(phase|pahse|phse|fase|ph)[\\s\\-]*(${alts})([^a-z0-9]|$)`,
-    'i'
+    'gi'
   );
-  return re.test(t);
+  let match;
+  while ((match = re.exec(t))) {
+    const after = t.slice(match.index + match[0].length);
+    if (/^\s*(?:bed|beds|bedroom|bedrooms|bath|baths)\b/.test(after)) continue;
+    return true;
+  }
+  return false;
 }
 
 function scoreLocationMatch(row, parsed) {
@@ -876,14 +992,18 @@ function areaSearchTarget(raw) {
   const bahriaWord = /\b(?:bahria|btk)\b/i.test(text);
   const dhaWord = /\b(?:dha|d\.h\.a|defence|defense|defance)\b/i.test(text);
 
-  if (phaseMarker && !precinctMarker && !(bahriaWord && !dhaWord)) {
+  const phaseExtension = phaseMarker && (
+    /^(?:ext|extension)$/i.test(String(dha.area || '').trim())
+    || (!String(dha.area || '').trim() && /\b(?:ext|extension)\b/i.test(text))
+  );
+  if (phaseMarker && !phaseExtension && !precinctMarker && !(bahriaWord && !dhaWord)) {
     return { family: 'dha-phase', phaseNumber: dha.phaseNumber, area: dha.area || '' };
   }
   if (precinctMarker || bahriaWord) {
     const intent = interpretBtkSearch(text);
     if (intent) return { family: 'btk', intent };
   }
-  if (phaseMarker) {
+  if (phaseMarker && !phaseExtension) {
     return { family: 'dha-phase', phaseNumber: dha.phaseNumber, area: dha.area || '' };
   }
   return { family: 'other' };
@@ -906,7 +1026,7 @@ function societySearchKind(parsed) {
 const PLACE_KIND_DROP = new Set([
   'dha', 'defence', 'defense', 'defance', 'karachi', 'pakistan', 'phase',
   'commercial', 'avenue', 'khayaban', 'e', 'area', 'main', 'street', 'road',
-  'lane', 'block', 'sector', 'market', 'comm', 'ave'
+  'lane', 'block', 'sector', 'market', 'comm', 'ave', 'shaheed', 'shahid'
 ]);
 
 const PLACE_KIND_SPELLINGS = {
@@ -917,13 +1037,20 @@ const PLACE_KIND_SPELLINGS = {
   badar: ['badar', 'bader'],
   ittehad: ['ittehad', 'itihad', 'ittehaad'],
   shahbaz: ['shahbaz', 'shehbaz'],
-  jami: ['jami', 'jamia']
+  jami: ['jami', 'jamia'],
+  small: ['small', 'chota', 'chhota'],
+  darakhshan: ['darakhshan', 'darakshan'],
+  ayobiya: ['ayobiya', 'ayobia', 'ayubi', 'ayubia'],
+  shaheed: ['shaheed', 'shahid'],
+  seaview: ['seaview', 'sea view']
 };
 
 /** Fold a place line so Commercial, Comm, Avenue, and Khayaban spellings compare. */
 function placeSearchKey(value) {
   return String(value || '')
     .toLowerCase()
+    .replace(/\bb\s*\/\s*w\b/g, ' between ')
+    .replace(/\bb\s*\/\s*n\b/g, ' brand new ')
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -935,11 +1062,18 @@ function placeSearchKey(value) {
     .replace(/\b(?:itihad|ittehaad|ethad|etihad|eithad|etihaad|itthad)\b/g, 'ittehad')
     .replace(/\b(?:shehbaz|shabaz)\b/g, 'shahbaz')
     .replace(/\bjamia\b/g, 'jami')
-    .replace(/\b(?:khyaban|khybn|khaybn|khayabn|khayban|khyabn|khayaben|khe|khy)\b/g, 'khayaban')
+    .replace(/\b(?:khyaban|khybn|khaybn|khayabn|khayban|khyabn|khayaben|khyban|khay|khe|khy|khu)\b/g, 'khayaban')
     .replace(/\bkh\s+e\b/g, 'khayaban e')
     .replace(/\bkh\s+(?=[a-z]{3,})/g, 'khayaban e ')
     .replace(/\bcomm\b/g, 'commercial')
-    .replace(/\bave\b/g, 'avenue');
+    .replace(/\bcom\b/g, 'commercial')
+    .replace(/\bave\b/g, 'avenue')
+    .replace(/\bst\b/g, 'street')
+    .replace(/\bdarakshan\b/g, 'darakhshan')
+    .replace(/\bshahid\b/g, 'shaheed')
+    .replace(/\b(?:ayobia|ayubia|ayubi|ayoobi)\b/g, 'ayobiya')
+    .replace(/\b(?:chhota|chota)\b/g, 'small')
+    .replace(/\bsea\s*view\b/g, 'seaview');
 }
 
 /** A bare place name, with no commercial, avenue, or khayaban word. */
@@ -979,6 +1113,11 @@ function placeKindIntent(query) {
   const names = key.split(' ').filter((word) => (
     word.length >= 3 && !PLACE_KIND_DROP.has(word) && !/^\d+$/.test(word)
   ));
+  if (names[0] === 'akram') {
+    const akramNames = names.filter((word) => word !== 'hussain');
+    if (!akramNames.length) return null;
+    return { kind, names: akramNames, name: akramNames.join(' ') };
+  }
   if (!names.length) return null;
   return { kind, names, name: names.join(' ') };
 }
@@ -1016,11 +1155,19 @@ function placeKindTerms(intent) {
     if (intent.kind === 'commercial') {
       push(`${name} commercial`);
       push(`${name} comm`);
+      push(`${name} com`);
       push(`commercial ${name}`);
-    } else if (intent.kind === 'avenue') {
+      push(`comm ${name}`);
+      push(`com ${name}`);
+    } else     if (intent.kind === 'avenue') {
       push(`${name} avenue`);
       push(`${name} ave`);
       push(`avenue ${name}`);
+      if (name === 'sunrise') {
+        push('sunrise street');
+        push('sunrise st');
+        push('street sunrise');
+      }
     } else if (intent.kind === 'khayaban') {
       push(`khayaban e ${name}`);
       push(`khayaban-e-${dashed}`);
@@ -1028,10 +1175,30 @@ function placeKindTerms(intent) {
       push(`khayaban-e-${name}`);
       push(`khy e ${name}`);
       push(`khy-e-${dashed}`);
+      push(`khy-e ${name}`);
+      push(`khy ${name}`);
+      push(`khy-${dashed}`);
       push(`khyaban e ${name}`);
+      push(`khyaban ${name}`);
+      push(`khay e ${name}`);
+      push(`khay ${name}`);
+      push(`khay-e-${dashed}`);
       push(`kh e ${name}`);
       push(`kh-e-${dashed}`);
       push(`kh ${name}`);
+      push(`khyban e ${name}`);
+      push(`khyban ${name}`);
+      push(`main ${name}`);
+      push(`main khayaban ${name}`);
+      push(`main khayaban e ${name}`);
+      push(`main khy ${name}`);
+      push(`main khy e ${name}`);
+      push(`main khay ${name}`);
+      push(`main kh ${name}`);
+    }
+    if (/\bmuhammad hussain\b|\bmohammad hussain\b/.test(name)) {
+      push('muhammad hussain');
+      push('mohammad hussain');
     }
   }
   const labelName = titlePlaceWords(intent.name);
@@ -1060,16 +1227,427 @@ function listingKindText(row) {
   return listingKindFields(row).join(' ');
 }
 
+function listingMentionFields(row) {
+  const fields = listingKindFields(row);
+  const extra = [row?.listing_excerpt, row?.summary, row?.property_sub_type]
+    .map(cleanKindField)
+    .filter(Boolean);
+  return fields.concat(extra);
+}
+
+function escapePlaceWord(name) {
+  return String(name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function placeKindNamePattern(intent) {
+  const names = (intent.names || [intent.name]).map((name) => String(name || '').trim()).filter(Boolean);
+  if (!names.length) return '';
+  return names.map((name) => {
+    const spellings = [...new Set(placeKindSpellings(name).map((word) => String(word || '').trim()).filter(Boolean))];
+    return `(?:${spellings.map(escapePlaceWord).join('|')})`;
+  }).join('\\s+');
+}
+
+function textNamesCommercial(text, intent) {
+  const name = placeKindNamePattern(intent);
+  if (!name || !text) return false;
+  if (new RegExp(`\\b(?:${name})\\s+commercial\\b|\\bcommercial\\s+(?:${name})\\b`).test(text)) return true;
+  return new RegExp(`\\b(?:${name})\\b`).test(text) && /\bcommercial\b/.test(text);
+}
+
+function listingRawPlaceFields(row) {
+  return [row?.area, row?.vicinity, row?.location_text, row?.street_text]
+    .map((part) => placeSearchKey(part))
+    .filter(Boolean);
+}
+
+function listingRawMentionFields(row) {
+  const fields = listingRawPlaceFields(row);
+  const extra = [row?.listing_excerpt, row?.summary, row?.property_sub_type]
+    .map((part) => placeSearchKey(part))
+    .filter(Boolean);
+  return fields.concat(extra);
+}
+
+function textNamesAvenue(text, intent) {
+  const name = placeKindNamePattern(intent);
+  if (!name || !text) return false;
+  return new RegExp(`\\b(?:${name})\\s+avenue\\b|\\bavenue\\s+(?:${name})\\b`).test(text);
+}
+
+function textNamesKhayaban(text, intent) {
+  const name = placeKindNamePattern(intent);
+  if (!name || !text) return false;
+  if (new RegExp(`\\bkhayaban(?:\\s+e)?\\s+(?:${name})\\b|\\b(?:${name})\\s+khayaban\\b`).test(text)) return true;
+  if (
+    new RegExp(`\\bmain\\s+(?:khayaban(?:\\s+e)?\\s+)?(?:${name})\\b`).test(text)
+    && !textNamesCommercial(text, intent)
+    && !textNamesAvenue(text, intent)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function listingNamesKhayaban(row, intent) {
+  return listingRawPlaceFields(row).some((text) => textNamesKhayaban(text, intent));
+}
+
+function listingNamesCommercial(row, intent) {
+  return listingRawMentionFields(row).some((text) => textNamesCommercial(text, intent));
+}
+
+function listingPlaceNamesCommercial(row, intent) {
+  return listingRawPlaceFields(row).some((text) => textNamesCommercial(text, intent));
+}
+
+function listingPlaceNamesAvenue(row, intent) {
+  return listingKindFields(row).some((text) => textNamesAvenue(text, intent));
+}
+
+function listingPlaceIsGeneric(row) {
+  const text = listingRawPlaceFields(row).join(' ');
+  if (!text) return true;
+  const leftover = text
+    .replace(/\b(?:dha|defence|defense|defance|karachi|pakistan|phase|ph|area|street|road|lane|block|sector|extension|ext|near|opposite|opp)\b/g, ' ')
+    .replace(/\b(?:viii|vii|iii|xii|xi|ix|vi|iv|ii|x|v|i)\b/g, ' ')
+    .replace(/\b\d+(?:st|nd|rd|th)?\b/g, ' ')
+    .replace(/\b[a-z]\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return !leftover;
+}
+
+function listingPlaceMentionsStem(row, intent) {
+  const name = placeKindNamePattern(intent);
+  if (!name) return false;
+  const re = new RegExp(`\\b(?:${name})\\b`);
+  return listingKindFields(row).some((text) => re.test(text));
+}
+
+function listingAreaField(row) {
+  return cleanKindField(row?.area);
+}
+
+function listingSecondaryKindFields(row) {
+  return [row?.vicinity, row?.location_text, row?.street_text]
+    .map(cleanKindField)
+    .filter(Boolean);
+}
+
+function textNamesAnyCommercial(text) {
+  return /\bcommercial\b/.test(String(text || ''));
+}
+
+/** Offices, shops, mezzanines, and workspaces are commercial inventory. */
+function isCommercialUnit(row) {
+  const type = String(row?.property_type || row?.propertyType || '').toLowerCase();
+  if (/\b(office|shop|commercial|showroom|retail|warehouse|comercial|commerical|commericial)\b/.test(type)) {
+    return true;
+  }
+  const text = [
+    row?.property_type,
+    row?.property_sub_type,
+    row?.listing_excerpt,
+    row?.summary,
+    row?.area,
+    row?.vicinity
+  ].map((part) => String(part || '')).join(' ');
+  return /\b(offices?|shops?|mezzanines?|mezanines?|mezz|workspaces?|work\s*spaces?)\b/i.test(text);
+}
+
+function listingMentionsPlaceName(row, intent) {
+  const name = placeKindNamePattern(intent);
+  if (!name) return false;
+  const re = new RegExp(`\\b(?:${name})\\b`);
+  return listingMentionFields(row).some((text) => re.test(text));
+}
+
+function listingOnOtherRoad(row, intent) {
+  if (listingPlaceNamesCommercial(row, intent)) return false;
+  if (listingNamesKhayaban(row, intent) || listingPlaceNamesAvenue(row, intent)) return true;
+  const name = placeKindNamePattern(intent);
+  if (name && listingRawPlaceFields(row).some((text) => new RegExp(`\\b(?:${name})\\s+road\\b`).test(text))) {
+    return true;
+  }
+  if (!listingRawPlaceFields(row).length) {
+    if (listingNamesCommercial(row, intent)) return false;
+    const mention = listingRawMentionFields(row).join(' ');
+    return textNamesKhayaban(mention, intent) || textNamesAvenue(mention, intent);
+  }
+  return false;
+}
+
 /** Keep a listing only when it names the commercial, avenue, or khayaban that was searched. */
 function placeKindKeeps(row, intent) {
   if (!intent || !intent.name) return true;
   const name = intent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let re = null;
-  if (intent.kind === 'commercial') re = new RegExp(`\\b${name}\\s+commercial\\b|\\bcommercial\\s+${name}\\b`);
-  else if (intent.kind === 'avenue') re = new RegExp(`\\b${name}\\s+avenue\\b|\\bavenue\\s+${name}\\b`);
-  else if (intent.kind === 'khayaban') re = new RegExp(`\\bkhayaban(?:\\s+e)?\\s+${name}\\b|\\b${name}\\s+khayaban\\b`);
-  if (!re) return true;
-  return listingKindFields(row).some((text) => re.test(text));
+  if (intent.kind === 'commercial') {
+    if (listingOnOtherRoad(row, intent)) return false;
+    if (listingPlaceNamesCommercial(row, intent)) return true;
+    if (listingNamesCommercial(row, intent) && (listingPlaceIsGeneric(row) || listingPlaceMentionsStem(row, intent) || !listingRawPlaceFields(row).length)) {
+      return true;
+    }
+    if (isCommercialUnit(row) && listingPlaceMentionsStem(row, intent)) return true;
+    if (!listingKindFields(row).length && isCommercialUnit(row) && listingMentionsPlaceName(row, intent)) return true;
+    return false;
+  }
+  if (intent.kind === 'avenue') {
+    const re = new RegExp(`\\b${name}\\s+avenue\\b|\\bavenue\\s+${name}\\b`);
+    if (listingKindFields(row).some((text) => re.test(text))) return true;
+    if (intent.name === 'sunrise') {
+      return listingKindFields(row).some((text) => /\bsunrise\s+(?:street|st)\b|\b(?:street|st)\s+sunrise\b/.test(text));
+    }
+    return false;
+  }
+  if (intent.kind === 'khayaban') {
+    if (/\bmuhammad hussain\b/.test(intent.name) || /\bmohammad hussain\b/.test(intent.name)) {
+      const text = listingRawMentionFields(row).join(' ');
+      if (/\b(?:muhammad|mohammad)\s+hussain\b/.test(text)) return true;
+    }
+    const area = placeSearchKey(row?.area);
+    if (area) {
+      if (textNamesKhayaban(area, intent)) return true;
+      if (textNamesCommercial(area, intent) || textNamesAnyCommercial(area) || textNamesAvenue(area, intent)) {
+        return false;
+      }
+    }
+    const secondary = [row?.vicinity, row?.location_text, row?.street_text]
+      .map((part) => placeSearchKey(part))
+      .filter(Boolean);
+    if (secondary.some((text) => textNamesKhayaban(text, intent))) return true;
+    if (listingPlaceIsGeneric(row) || !listingRawPlaceFields(row).length) {
+      return listingRawMentionFields(row).some((text) => (
+        textNamesKhayaban(text, intent) && !textNamesAnyCommercial(text)
+      ));
+    }
+    return false;
+  }
+  return true;
+}
+
+const AREA_SEARCH_DROP = new Set([
+  'dha', 'defence', 'defense', 'defance', 'karachi', 'pakistan', 'phase', 'ph',
+  'commercial', 'avenue', 'khayaban', 'e', 'area', 'main', 'street', 'road',
+  'lane', 'block', 'sector', 'market', 'comm', 'ave', 'st', 'near', 'the',
+  'and', 'park', 'villa', 'villas', 'apartment', 'apartments', 'flat', 'flats',
+  'golf', 'course', 'staff', 'extension', 'ext', 'shaheed', 'shahid', 'view'
+]);
+
+const OUTSIDE_DHA_QUERY = /\b(?:gulshan|pechs|dhoraji|gulistan|johar|civil|nagan|superhighway|gizri|zamzama|seaview|tanzeem|darakhshan|momin)\b/;
+
+function listingAreaSearchText(row) {
+  const place = placeSearchKey([
+    row?.area, row?.vicinity, row?.location_text, row?.street_text,
+    ...(Array.isArray(row?.place_tags) ? row.place_tags : [])
+  ].filter(Boolean).join(' '));
+  if (place && !listingPlaceIsGeneric(row)) return place;
+  return placeSearchKey([
+    place,
+    row?.listing_excerpt,
+    row?.summary
+  ].filter(Boolean).join(' '));
+}
+
+function letteredStreetLetter(query) {
+  const key = placeSearchKey(query)
+    .replace(/\b(?:dha|defence|defense|defance|karachi|pakistan|phase)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const match = key.match(/^(?:street\s+)?([a-hj-p])(?:\s+street)?$/)
+    || key.match(/^([a-hj-p])\s+street$/)
+    || key.match(/^street\s+([a-hj-p])$/);
+  return match ? match[1] : null;
+}
+
+function listingHasLetteredStreet(row, letter) {
+  if (!letter) return false;
+  const fields = [
+    row?.area, row?.vicinity, row?.location_text, row?.street_text,
+    ...(Array.isArray(row?.place_tags) ? row.place_tags : [])
+  ].map((part) => placeSearchKey(part)).filter(Boolean);
+  const place = fields.join(' ');
+  const texts = fields.length && !listingPlaceIsGeneric(row)
+    ? fields
+    : fields.concat([row?.listing_excerpt, row?.summary].map((part) => placeSearchKey(part)).filter(Boolean));
+  const re = new RegExp(
+    `(?:(?<!\\b(?:9|[1-9]\\d+)\\s)(?<!\\d(?:st|nd|rd|th)\\s)(?<!zone\\s)\\b${letter}\\s+street\\b(?!\\s*\\d)|(?<!\\d\\s)\\bstreet\\s+${letter}\\b)`
+  );
+  return texts.some((text) => re.test(text));
+}
+
+function phaseExtensionNumber(query) {
+  const key = placeSearchKey(query);
+  const match = key.match(/\bphase\s*(\d{1,2}|vii|viii|vi|iv|iii|ii|ix|xi|xii|x|v|i)\s+(?:ext|extension)\b/);
+  if (!match) return null;
+  const raw = match[1];
+  if (/^\d+$/.test(raw)) return Number(raw);
+  const roman = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12 };
+  return roman[raw] || null;
+}
+
+function listingHasPhaseExtension(row, phaseNumber) {
+  if (!phaseNumber) return false;
+  const text = listingAreaSearchText(row);
+  const roman = { 1: 'i', 2: 'ii', 3: 'iii', 4: 'iv', 5: 'v', 6: 'vi', 7: 'vii', 8: 'viii' };
+  const romanWord = roman[phaseNumber] || '';
+  const phaseBit = romanWord
+    ? `(?:${phaseNumber}|${romanWord})`
+    : String(phaseNumber);
+  return new RegExp(`\\bphase\\s*${phaseBit}\\s+(?:ext|extension)\\b`).test(text);
+}
+
+function specificAreaIntent(query) {
+  const raw = String(query || '').trim();
+  if (!raw) return null;
+  const letter = letteredStreetLetter(raw);
+  if (letter) {
+    return {
+      kind: 'letter-street',
+      letter,
+      terms: [`${letter} street`, `street ${letter}`, `${letter} st`, `st ${letter}`],
+      tokens: [`${letter} street`, `street ${letter}`],
+      labels: [`${letter.toUpperCase()} Street`]
+    };
+  }
+  const extPhase = phaseExtensionNumber(raw);
+  if (extPhase) {
+    return {
+      kind: 'phase-extension',
+      phaseNumber: extPhase,
+      terms: [`phase ${extPhase} extension`, `phase ${extPhase} ext`, `phase ${extPhase}extension`],
+      tokens: [`phase ${extPhase} extension`, `phase ${extPhase} ext`],
+      labels: [`Phase ${extPhase} Extension`]
+    };
+  }
+  if (placeKindIntent(raw) || sabaSearchIntent(raw)) return null;
+  const key = placeSearchKey(raw);
+  if (!key) return null;
+  if (/\b(?:khadda|khada|stadium|deltons?|daltons?)\b/.test(key)) return null;
+  if (/\bsmall\s+(bukhari|nishat)\b/.test(key) || /\b(bukhari|nishat)\s+small\b/.test(key)) {
+    const name = (key.match(/\b(bukhari|nishat)\b/) || [])[1];
+    return {
+      kind: 'small-place',
+      name,
+      terms: [`small ${name}`, `chota ${name}`, `chhota ${name}`, `${name} small`],
+      tokens: [`small ${name}`, `chota ${name}`],
+      labels: [`Small ${name[0].toUpperCase()}${name.slice(1)}`]
+    };
+  }
+  if (/\bgolf\s+course\b/.test(key)) {
+    return {
+      kind: 'golf-course',
+      terms: ['golf course', 'golf course road', 'golf course street'],
+      tokens: ['golf course'],
+      labels: ['Golf Course Road']
+    };
+  }
+  if (/\bayobiya\b/.test(key) && /\b(?:staff|lane)\b/.test(key)) {
+    return {
+      kind: 'ayobiya-lane',
+      terms: ['ayobiya staff', 'ayobiya lane', 'ayobia staff', 'ayobia lane', 'ayubi lane', 'ayubia lane'],
+      tokens: ['ayobiya'],
+      labels: ['Ayobiya Staff Lane']
+    };
+  }
+  const words = key.split(' ').filter(Boolean);
+  const distinctive = words.filter((word) => word.length >= 3 && !AREA_SEARCH_DROP.has(word) && !/^\d+$/.test(word));
+  const wantsPark = /\bpark\b/.test(key);
+  const wantsVilla = /\bvilla\b/.test(key);
+  const wantsApartment = /\bapartments?\b/.test(key);
+  if (!distinctive.length && !wantsPark && !wantsVilla) return null;
+  if (distinctive.length === 1 && !wantsPark && !wantsVilla && !wantsApartment && words.length === 1) {
+    if (!['gizri', 'zamzama', 'seaview', 'darakhshan', 'tanzeem'].includes(distinctive[0])) return null;
+  }
+  if (!distinctive.length) return null;
+  const phrase = distinctive.join(' ');
+  const terms = [phrase, key];
+  if (wantsPark) terms.push(`${phrase} park`, `park ${phrase}`);
+  if (distinctive.includes('nisar')) terms.push('nisar shaheed', 'nisar shahid', 'nisar shaheed park', 'nisar shahid park');
+  if (distinctive.includes('darakhshan')) terms.push('darakhshan', 'darakshan', 'darakhshan villa', 'darakshan villa');
+  if (distinctive.includes('seaview') || /\bseaview\b/.test(key)) terms.push('seaview', 'sea view', 'seaview apartments', 'sea view apartments');
+  if (distinctive.includes('zamzama')) terms.push('zamzama', 'zamzama park', 'zamzama commercial');
+  if (distinctive.includes('rahat') && wantsPark) terms.push('rahat park');
+  return {
+    kind: 'named-area',
+    distinctive,
+    wantsPark,
+    wantsVilla,
+    wantsApartment,
+    terms: [...new Set(terms.filter((term) => String(term || '').trim().length >= 3))],
+    tokens: distinctive,
+    labels: [raw]
+  };
+}
+
+function specificAreaSearch(query) {
+  return specificAreaIntent(query);
+}
+
+function specificAreaSqlRegex(query) {
+  const intent = specificAreaIntent(query);
+  if (!intent) return '';
+  if (intent.kind === 'letter-street') {
+    const letter = intent.letter;
+    return `(^|[^a-z0-9])${letter}[[:space:]-]+(street|st)([^a-z]|$)|(^|[^a-z0-9])(street|st)[[:space:]-]+${letter}([^a-z]|$)`;
+  }
+  if (intent.kind === 'phase-extension') {
+    const n = intent.phaseNumber;
+    const roman = { 1: 'i', 2: 'ii', 3: 'iii', 4: 'iv', 5: 'v', 6: 'vi', 7: 'vii', 8: 'viii' }[n] || '';
+    const phaseBit = roman ? `(${n}|${roman})` : String(n);
+    return `phase[[:space:]-]*${phaseBit}[[:space:]-]*(ext|extension)`;
+  }
+  if (intent.kind === 'small-place') {
+    return `(small|chota|chhota)[[:space:]-]+${intent.name}|${intent.name}[[:space:]-]+(small|chota|chhota)`;
+  }
+  if (intent.kind === 'golf-course') return 'golf[[:space:]-]*course';
+  if (intent.kind === 'ayobiya-lane') {
+    return '(ayobiya|ayobia|ayubi|ayubia).{0,24}(staff|lane)|(staff|lane).{0,24}(ayobiya|ayobia|ayubi|ayubia)';
+  }
+  const parts = (intent.terms || []).map((term) => String(term || '').trim().toLowerCase()).filter((term) => term.length >= 3);
+  if (!parts.length) return '';
+  return parts.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[[:space:]-]+')).join('|');
+}
+
+function listingMatchesSpecificArea(row, intent) {
+  if (!intent) return true;
+  if (intent.kind === 'letter-street') return listingHasLetteredStreet(row, intent.letter);
+  if (intent.kind === 'phase-extension') return listingHasPhaseExtension(row, intent.phaseNumber);
+  const text = listingAreaSearchText(row);
+  if (!text) return false;
+  if (intent.kind === 'small-place') {
+    return new RegExp(`\\b(?:small|chota|chhota)\\s+${intent.name}\\b|\\b${intent.name}\\s+(?:small|chota|chhota)\\b`).test(text);
+  }
+  if (intent.kind === 'golf-course') {
+    if (/\bbahria\b/.test(text) || /\bdha\s+city\b/.test(text) || /\bdck\b/.test(text)) return false;
+    return /\bgolf\s+course\b/.test(text);
+  }
+  if (intent.kind === 'ayobiya-lane') {
+    if (/\bphase\s*(?:2|ii)\b/.test(text) && !/\bphase\s*(?:7|vii)\b/.test(text)) return false;
+    return /\bayobiya\b/.test(text) && /\b(?:staff|lane)\b/.test(text);
+  }
+  if (intent.wantsPark && !/\bpark\b/.test(text)) return false;
+  if (intent.wantsVilla && !/\bvilla\b/.test(text) && !(intent.distinctive || []).includes('darakhshan')) return false;
+  if ((intent.distinctive || []).includes('darakhshan') && !/\bdarakhshan\b/.test(text)) return false;
+  if ((intent.distinctive || []).includes('seaview') && !/\bseaview\b/.test(text)) return false;
+  if ((intent.distinctive || []).includes('nisar') && !/\bnisar\b/.test(text)) return false;
+  if ((intent.distinctive || []).includes('zamzama') && !/\bzamzama\b/.test(text)) return false;
+  if ((intent.distinctive || []).includes('rahat') && intent.wantsPark && !/\brahat\b/.test(text)) return false;
+  return (intent.distinctive || []).every((word) => new RegExp(`\\b${escapePlaceWord(word)}s?\\b`).test(text));
+}
+
+function queryAllowsOutsideDha(query, row) {
+  const q = placeSearchKey(query);
+  if (!OUTSIDE_DHA_QUERY.test(q)) return false;
+  const text = listingAreaSearchText(row);
+  if (/\bgizri\b/.test(q) && /\bgizri\b/.test(text)) return true;
+  if (/\bzamzama\b/.test(q) && /\bzamzama\b/.test(text)) return true;
+  if (/\bseaview\b/.test(q) && /\bseaview\b/.test(text)) return true;
+  if (/\bdarakhshan\b/.test(q) && /\bdarakhshan\b/.test(text)) return true;
+  if (/\btanzeem\b/.test(q) && /\btanzeem\b/.test(text)) return true;
+  if (/\bmomin\b/.test(q) && /\bmomin\b/.test(text)) return true;
+  if (/\b(?:gulshan|pechs|dhoraji|gulistan|johar|civil|nagan|superhighway)\b/.test(q)) return true;
+  return false;
 }
 
 function sabaQueryKey(query) {
@@ -1136,7 +1714,7 @@ function areaQueryKeeps(row, query) {
   const q = String(query || '').trim();
   if (q.length < 3) return true;
   const qLow = q.toLowerCase();
-  if (isOutsideDhaNeighborhood(row) && !/\b(?:gulshan|pechs|dhoraji|gulistan|johar|civil|nagan|superhighway)\b/.test(qLow)) {
+  if (isOutsideDhaNeighborhood(row) && !queryAllowsOutsideDha(q, row)) {
     return false;
   }
   const kindIntent = placeKindIntent(q);
@@ -1148,6 +1726,12 @@ function areaQueryKeeps(row, query) {
   if (sabaIntent) {
     if (isBahriaTownListing(row) || isCliftonNeighborhood(row) || isDhaCityListing(row)) return false;
     return sabaSearchKeeps(row, sabaIntent);
+  }
+  const specific = specificAreaIntent(q);
+  if (specific) {
+    if (isBahriaTownListing(row) || isCliftonNeighborhood(row) || isDhaCityListing(row)) return false;
+    if (isGulshanNeighborhood(row) && !/\bgulshan\b/.test(qLow)) return false;
+    return listingMatchesSpecificArea(row, specific);
   }
   const bareName = barePlaceName(q);
   if (bareName) {
@@ -1189,6 +1773,8 @@ module.exports = {
   buildOtherPhaseRegex,
   locationNamesOtherPhase,
   phaseSearchKeeps,
+  phaseAreaList,
+  phaseAreaLabels,
   streetMatchText,
   scoreLocationMatch,
   khayabanForms,
@@ -1207,5 +1793,11 @@ module.exports = {
   sabaSearchKeeps,
   placeKindIntent,
   placeKindTerms,
-  placeKindKeeps
+  placeKindKeeps,
+  placeKindSpellings,
+  isCommercialUnit,
+  specificAreaIntent,
+  specificAreaSearch,
+  specificAreaSqlRegex,
+  listingMatchesSpecificArea
 };

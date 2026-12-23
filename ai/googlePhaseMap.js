@@ -607,14 +607,15 @@ function phaseAreaResult(phaseNumber, names) {
 }
 
 function foldAreaKey(name) {
-  return areaKey(name).replace(/\b(toheed|touheed|tuheed)\b/g, 'tauheed').replace(/\b(bader|badr)\b/g, 'badar').replace(/\bkhada\b/g, 'khadda').replace(/\b(sehar|sahar)\b/g, 'seher').replace(/\b(bokhari)\b/g, 'bukhari').replace(/\b(itihad|ittehaad|ethad|etihad|eithad)\b/g, 'ittehad').replace(/\b(khy|khe|khyaban)\b/g, 'khayaban');
+  return areaKey(name).replace(/\b(toheed|touheed|tuheed)\b/g, 'tauheed').replace(/\b(bader|badr)\b/g, 'badar').replace(/\bkhada\b/g, 'khadda').replace(/\b(sehar|sahar)\b/g, 'seher').replace(/\b(bokhari)\b/g, 'bukhari').replace(/\b(itihad|ittehaad|ethad|etihad|eithad)\b/g, 'ittehad').replace(/\b(khy|khe|khyaban|khu)\b/g, 'khayaban').replace(/\bst\b/g, 'street').replace(/\bdarakshan\b/g, 'darakhshan').replace(/\bshahid\b/g, 'shaheed').replace(/\b(ayobia|ayubi|ayubia)\b/g, 'ayobiya').replace(/\b(chota|chhota)\b/g, 'small').replace(/\bsea\s*view\b/g, 'seaview');
 }
 
 const GENERIC_QUERY_WORDS = new Set([
   'karachi', 'pakistan', 'dha', 'defence', 'defense', 'defance', 'city', 'town',
   'area', 'block', 'sector', 'commercial', 'market', 'phase', 'street', 'road',
   'lane', 'khayaban', 'khyaban', 'extension', 'main', 'near', 'south', 'north',
-  'east', 'west', 'avenue', 'comm'
+  'east', 'west', 'avenue', 'comm', 'park', 'villa', 'villas', 'apartment',
+  'apartments', 'shaheed', 'shahid', 'staff', 'course', 'view', 'golf'
 ]);
 
 /** Khadda Market, Stadium Commercial, and Delton/Dalton are one Phase 5 place. */
@@ -670,9 +671,11 @@ function specificAreaTokens(query) {
       return [`khayaban e ${name}`, `khayaban ${name}`];
     }
   }
-  const words = key.split(' ').filter((word) => word.length >= 4 && !GENERIC_QUERY_WORDS.has(word));
-  const tokens = new Set(words);
+  const words = key.split(' ').filter((word) => word.length >= 3 && !GENERIC_QUERY_WORDS.has(word));
+  const tokens = new Set();
+  if (words.length) tokens.add(words.join(' '));
   for (const word of words) {
+    tokens.add(word);
     for (const [left, right] of TOKEN_PAIRS) {
       if (word === left) tokens.add(right);
       if (word === right) tokens.add(left);

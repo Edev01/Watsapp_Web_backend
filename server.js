@@ -13,7 +13,8 @@ const { listUsers, getUserDetail, usageSummary, parseUsageQuery } = require('./a
 const { filterAndSortProperties, PROPERTY_STATUSES, normalizePropertyStatus, isValidPropertyStatus, expandLocationQuery, appendPropertyTypeFilter } = require('./propertyHelper');
 const { userMessageFingerprint, userMessageBodyFingerprint } = require('./contentFingerprint');
 const { setExtraLocalities, correctLocalityTypos, canonicalizePlaceText, normalizePlaceKey, isKhayabanFamilyToken } = require('./pakistanLocalities');
-const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, areaSearchTarget, phaseSearchKeeps, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr, societySearchKind, societySearchKeeps, areaQueryKeeps, sabaSearchIntent, sabaSearchTerms, sabaSearchKeeps, placeKindIntent, placeKindTerms, placeKindKeeps } = require('./smartLocationSearch');
+const { parseSmartLocationQuery, buildSmartLocationSql, buildPhaseRegex, buildOtherPhaseRegex, scoreLocationMatch, textHasStreet, streetMatchText, areaSearchTarget, phaseSearchKeeps, phaseAreaList, phaseAreaLabels, isDefenceViewPlace, isCliftonOnlyPlace, parseScrapedMessageId, likeOr, societySearchKind, societySearchKeeps, areaQueryKeeps, sabaSearchIntent, sabaSearchTerms, sabaSearchKeeps, placeKindIntent, placeKindTerms, placeKindKeeps, placeKindSpellings, specificAreaSearch, specificAreaSqlRegex } = require('./smartLocationSearch');
+const { phaseAreaSqlRegex } = require('./phaseSearchAreas');
 const { discoverPhaseAreas, discoverDhaAreas, correctDefenceArea, googleLocationsForQuery, labelsFromConfirmed, chipBelongsToPhase, isKhaddaFamilyQuery, khaddaFamilySearch } = require('./ai/googlePhaseMap');
 const { postgisReady } = require('./phaseTerritory');
 const {
@@ -2948,21 +2949,80 @@ function chipFitsSearch(name, parsed) {
   return true;
 }
 
+function commercialKindSql(parsed, params) {
+  const placeLine = listingPlaceLineSql('n');
+  const mentionLine = `CONCAT_WS(' ', ${placeLine}, LOWER(COALESCE(n.listing_excerpt, '')), LOWER(COALESCE(n.summary, '')))`;
+  const termClause = likeOr(mentionLine, parsed.googlePhaseAreas || [], params);
+  const names = [];
+  for (const name of parsed.placeKind.names || []) {
+    for (const spelling of placeKindSpellings(name)) {
+      if (spelling && !names.includes(spelling)) names.push(spelling);
+    }
+  }
+  const stemClause = likeOr(mentionLine, names, params);
+  const roadBits = names.map((name) => {
+    const safe = String(name).replace(/[^a-z0-9]+/g, '');
+    return `(khayaban|khyaban|khyban|khy|kh)[[:space:]-]*e?[[:space:]-]*${safe}|main[[:space:]-]+${safe}|${safe}[[:space:]-]+avenue|avenue[[:space:]-]+${safe}`;
+  });
+  const unitSql = `(
+    UPPER(COALESCE(n.property_type, '')) ~ 'OFFICE|SHOP|COMMERCIAL|SHOWROOM|RETAIL|WAREHOUSE|COMERCIAL|COMMERICAL'
+    OR ${mentionLine} ~* '\\m(offices?|shops?|mezzanines?|mezanines?|mezz|workspaces?|work[[:space:]]*spaces?)\\M'
+  )`;
+  const notRoad = roadBits.length
+    ? ` AND NOT ((${placeLine} ~* '${roadBits.join('|')}') AND ${placeLine} !~* 'commercial|comm|\\mcom\\M')`
+    : '';
+  return ` AND (((${termClause}) OR ((${stemClause}) AND ${unitSql}))${notRoad})`;
+}
+
 function googlePlaceSql(parsed, params) {
   const placeLine = listingPlaceLineSql('n');
   const want = Number(parsed.phaseNumber);
   if (want) {
+    const areaList = phaseAreaList(want);
+    const mentionOnly = !areaList && want !== 8;
+    const listedAreas = Boolean(areaList) || mentionOnly;
+    const mentionLine = `CONCAT_WS(' ', LOWER(COALESCE(n.area, '')), LOWER(COALESCE(n.vicinity, '')), LOWER(COALESCE(n.location_text, '')), LOWER(COALESCE(n.street_text, '')), LOWER(COALESCE(n.listing_excerpt, '')), LOWER(COALESCE(n.summary, '')))`;
+    let sql;
+    let phaseIdx;
+    let reIdx;
+    let otherIdx;
+    let rangeIdx;
+    if (listedAreas) {
+      params.push(buildPhaseRegex(want));
+      reIdx = params.length;
+      params.push('(^|[^a-z0-9])(phase|pahse|phse|fase|ph)[[:space:]-]*[0-9]{1,2}[[:space:]]*(to|and|or|&|/|,|-|\\.)[[:space:]]*((phase|pahse|phse|fase|ph)[[:space:]-]*)?[0-9]{1,2}([^a-z0-9]|$)');
+      rangeIdx = params.length;
+      if (areaList) {
+        const areaRe = phaseAreaSqlRegex(want);
+        params.push(areaRe);
+        const areaIdx = params.length;
+        sql = ` AND (
+          ${mentionLine} ~* $${reIdx}
+          OR ${mentionLine} ~* $${rangeIdx}
+          OR ${placeLine} ~* $${areaIdx}
+          OR (
+            ${placeLine} !~* '\\m(commercial|comm|khayaban|khy|market|street|st|avenue|gizri|zamzama|seaview)\\M'
+            AND ${mentionLine} ~* $${areaIdx}
+          )
+        )`;
+      } else {
+        sql = ` AND (
+          ${mentionLine} ~* $${reIdx}
+          OR ${mentionLine} ~* $${rangeIdx}
+        )`;
+      }
+    } else {
     params.push(want);
-    const phaseIdx = params.length;
+    phaseIdx = params.length;
     params.push(buildPhaseRegex(want));
-    const reIdx = params.length;
+    reIdx = params.length;
     params.push(buildOtherPhaseRegex(want));
-    const otherIdx = params.length;
+    otherIdx = params.length;
     params.push('(^|[^a-z0-9])(phase|pahse|phse|fase|ph)[[:space:]-]*[0-9]{1,2}[[:space:]]*(to|and|-|/)[[:space:]]*((phase|pahse|phse|fase|ph)[[:space:]-]*)?[0-9]{1,2}([^a-z0-9]|$)');
-    const rangeIdx = params.length;
+    rangeIdx = params.length;
     const noPhaseWords =
       `NOT (${placeLine} ~* $${reIdx}) AND NOT (${placeLine} ~* $${otherIdx}) AND NOT (${placeLine} ~* $${rangeIdx})`;
-    let sql = ` AND (
+    sql = ` AND (
       (
         n.phase = $${phaseIdx}
         AND (n.phase_max IS NULL OR n.phase_max = n.phase)
@@ -2999,11 +3059,21 @@ function googlePlaceSql(parsed, params) {
         AND $${phaseIdx} = ANY(n.phase_marks)
       )
     )`;
+    }
     sql += ` AND ${placeLine} !~* 'defen[cs]e\\s+view'`;
-    sql += ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND NOT (${placeLine} ~* $${reIdx}))`;
-    sql += ` AND ${placeLine} !~* '\\m(zamzama|seaview|tanzeem|gizri|darakshan|darakhshan|florida)\\M'`;
-    sql += ` AND ${placeLine} !~* 'sea[[:space:]]+view|bath[[:space:]]+island|boat[[:space:]]+basin'`;
+    if (listedAreas) {
+      sql += ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND NOT (${mentionLine} ~* $${reIdx}))`;
+      sql += ` AND ${placeLine} !~* '\\m(florida|lahore|islamabad|rawalpindi)\\M'`;
+      sql += ` AND ${placeLine} !~* 'bath[[:space:]]+island|boat[[:space:]]+basin'`;
+    } else {
+      sql += ` AND NOT (${placeLine} ~* '\\mclifton\\M' AND NOT (${placeLine} ~* $${reIdx}))`;
+      sql += ` AND ${placeLine} !~* '\\m(zamzama|seaview|tanzeem|gizri|darakshan|darakhshan|florida)\\M'`;
+      sql += ` AND ${placeLine} !~* 'sea[[:space:]]+view|bath[[:space:]]+island|boat[[:space:]]+basin'`;
+    }
     sql += ` AND ${placeLine} !~* '\\msector[[:space:]]*[0-9]'`;
+    if (listedAreas) {
+      sql += ` AND ${mentionLine} !~* '\\mdha[[:space:]]*city\\M|\\mdck\\M|\\msector[[:space:]]*[a-z0-9]'`;
+    }
     if (want !== 8) {
       sql += ` AND ${placeLine} !~* '\\m(emaar|oceanfront)\\M' AND ${placeLine} !~* 'creek[[:space:]]+vista'`;
     }
@@ -3019,10 +3089,28 @@ function googlePlaceSql(parsed, params) {
     // P8 is a precinct. Phase / Ph on the same place line stays in this phase.
     sql += ` AND NOT (${placeLine} ~* '(^|[^[:alnum:]])p[[:space:].\\-]*[0-9]{1,2}[a-z]?([^[:alnum:]]|$)' AND ${placeLine} !~* '\\m(phase|pahse|phse|fase|ph)\\M')`;
     sql += ` AND ${placeLine} !~* 'gulshan[[:space:]-]*e?[[:space:]-]*(iqbal|johar)|\\m(pechs|dhoraji|gulistan|johar|nagan|superhighway)\\M|civil[[:space:]]+lines|bahria[[:space:]]+heights?'`;
+    if (listedAreas) {
+      sql += ` AND ${mentionLine} !~* 'gulshan[[:space:]-]*e?[[:space:]-]*(iqbal|johar)|\\m(pechs|dhoraji|gulistan)\\M'`;
+    }
     return { sql, parsed };
   }
-  const areaClause = likeOr(placeLine, parsed.googlePhaseAreas || [], params);
-  let sql = ` AND (${areaClause})`;
+  if (parsed.placeKind && parsed.placeKind.kind === 'commercial') {
+    return { sql: commercialKindSql(parsed, params), parsed };
+  }
+  if (parsed.placeKind && parsed.placeKind.kind === 'khayaban') {
+    const mentionLine = `CONCAT_WS(' ', ${placeLine}, LOWER(COALESCE(n.listing_excerpt, '')), LOWER(COALESCE(n.summary, '')))`;
+    const areaClause = likeOr(mentionLine, parsed.googlePhaseAreas || [], params);
+    return { sql: ` AND (${areaClause})`, parsed };
+  }
+  const mentionLine = `CONCAT_WS(' ', ${placeLine}, LOWER(COALESCE(n.listing_excerpt, '')), LOWER(COALESCE(n.summary, '')))`;
+  let sql;
+  if (parsed.areaRegex) {
+    params.push(parsed.areaRegex);
+    sql = ` AND (${mentionLine} ~* $${params.length})`;
+  } else {
+    const areaClause = likeOr(parsed.specificArea ? mentionLine : placeLine, parsed.googlePhaseAreas || [], params);
+    sql = ` AND (${areaClause})`;
+  }
   const query = String(parsed.rawQuery || '').toLowerCase();
   if (!/\bphase\b/.test(query) && /\bclifton\b/.test(query)) {
     sql += ` AND NOT (${placeLine} ~* '\\m(dha|d\\.h\\.a|defence|defense)\\M' AND ${placeLine} !~* '\\mdha[[:space:]]+city\\M')`;
@@ -3083,6 +3171,10 @@ function dhaAllSql(parsed, searchable, params) {
 }
 
 async function buildPropertySearchWhere(filters, userId) {
+  const locationEarly = String(filters.location || '').trim();
+  const kindSearch = Boolean(locationEarly && placeKindIntent(locationEarly));
+  const phaseSearchEarly = Boolean(locationEarly && areaSearchTarget(locationEarly).family === 'dha-phase');
+  const areaSearchEarly = Boolean(locationEarly && !phaseSearchEarly);
   let queryText = `
       FROM normalized_messages n
       INNER JOIN whatsapp_messages m ON m.id = n.whatsapp_message_id
@@ -3095,6 +3187,8 @@ async function buildPropertySearchWhere(filters, userId) {
           OR NULLIF(TRIM(COALESCE(n.city, '')), '') IS NOT NULL
           OR n.phase IS NOT NULL
           OR COALESCE(cardinality(n.place_tags), 0) > 0
+          ${(kindSearch || phaseSearchEarly || areaSearchEarly) ? `OR NULLIF(TRIM(COALESCE(n.listing_excerpt, '')), '') IS NOT NULL
+          OR NULLIF(TRIM(COALESCE(n.summary, '')), '') IS NOT NULL` : ''}
         )
   `;
   const params = [userId];
@@ -3140,10 +3234,11 @@ async function buildPropertySearchWhere(filters, userId) {
     const btkSearch = target.family === 'btk';
     const kindIntent = !phaseSearch && !btkSearch ? placeKindIntent(location) : null;
     const sabaIntent = !phaseSearch && !btkSearch && !kindIntent ? sabaSearchIntent(location) : null;
+    const specificIntent = !phaseSearch && !btkSearch && !kindIntent && !sabaIntent ? specificAreaSearch(location) : null;
     // A phase word is DHA. P + number or Precinct is Bahria.
-    // Commercial, avenue, and khayaban are split locally. A bare name asks Google.
+    // Commercial, avenue, and khayaban are split locally. A named area stays on that place.
     let found = { areas: [], labels: [], tokens: [] };
-    if (!phaseSearch && !btkSearch && !kindIntent && !sabaIntent) {
+    if (!phaseSearch && !btkSearch && !kindIntent && !sabaIntent && !specificIntent) {
       try {
         found = await googleLocationsForQuery(location) || found;
       } catch (err) {
@@ -3166,7 +3261,7 @@ async function buildPropertySearchWhere(filters, userId) {
       parsedLocation.queryTokens = [];
     } else if (phaseSearch) {
       parsedLocation.googlePhaseAreas = [];
-      parsedLocation.phaseAreaLabels = [];
+      parsedLocation.phaseAreaLabels = phaseAreaLabels(target.phaseNumber);
       parsedLocation.queryTokens = [];
     } else if (kindIntent) {
       const terms = placeKindTerms(kindIntent);
@@ -3180,6 +3275,12 @@ async function buildPropertySearchWhere(filters, userId) {
       parsedLocation.phaseAreaLabels = saba.labels;
       parsedLocation.queryTokens = saba.tokens;
       parsedLocation.sabaIntent = sabaIntent;
+    } else if (specificIntent) {
+      parsedLocation.googlePhaseAreas = specificIntent.terms || [];
+      parsedLocation.phaseAreaLabels = specificIntent.labels || [];
+      parsedLocation.queryTokens = specificIntent.tokens || [];
+      parsedLocation.specificArea = specificIntent;
+      parsedLocation.areaRegex = specificAreaSqlRegex(location);
     } else {
       const areas = Array.isArray(found.areas) ? found.areas.filter((name) => String(name || '').trim()) : [];
       parsedLocation.googlePhaseAreas = areas.length ? areas : [location];
@@ -3627,14 +3728,23 @@ function narrowSearchRows(rows, parsedLocation, regionClass, filters) {
     next = next.filter((row) => placeKindKeeps(row, parsedLocation.placeKind));
   } else if (parsedLocation && parsedLocation.sabaIntent) {
     next = next.filter((row) => sabaSearchKeeps(row, parsedLocation.sabaIntent));
-  } else if (parsedLocation && parsedLocation.regionMode === 'google' && Array.isArray(parsedLocation.queryTokens) && parsedLocation.queryTokens.length) {
+  } else if (parsedLocation && !parsedLocation.specificArea && parsedLocation.regionMode === 'google' && Array.isArray(parsedLocation.queryTokens) && parsedLocation.queryTokens.length) {
     const tokens = parsedLocation.queryTokens;
     next = next.filter((row) => {
-      const text = [row?.area, row?.vicinity, row?.city, row?.location_text, row?.street_text, ...(row?.place_tags || [])]
+      const text = [row?.area, row?.vicinity, row?.city, row?.location_text, row?.street_text, row?.listing_excerpt, row?.summary, ...(row?.place_tags || [])]
         .map((part) => String(part || ''))
         .join(' ')
-        .toLowerCase();
-      return tokens.some((token) => text.includes(String(token).toLowerCase()));
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .replace(/\bdarakshan\b/g, 'darakhshan')
+        .replace(/\b(?:ayobia|ayubia|ayubi|ayoobi)\b/g, 'ayobiya');
+      return tokens.some((token) => {
+        const needle = String(token || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+          .replace(/\bdarakshan\b/g, 'darakhshan')
+          .replace(/\b(?:ayobia|ayubia|ayubi|ayoobi)\b/g, 'ayobiya');
+        if (!needle) return false;
+        return new RegExp(`(?:^|\\s)${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`).test(` ${text} `);
+      });
     });
   }
 
@@ -3816,7 +3926,7 @@ const runPropertySearch = async (req) => {
     await client.query('COMMIT');
     let totalMatched = null;
     try { totalMatched = await countPromise; } catch (_) { totalMatched = null; }
-    if (valueFiltered && !hasMore && filteredCount != null) totalMatched = filteredCount;
+    if ((valueFiltered || parsedLocation) && !hasMore && filteredCount != null) totalMatched = filteredCount;
 
     const properties = page;
     await hydrateSearchMessages(properties);

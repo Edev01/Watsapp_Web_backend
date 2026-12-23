@@ -161,6 +161,27 @@ test('Khalid Commercial is phase 7 and Gulshan-e-Iqbal is not a DHA phase', () =
   assert.equal(areaOnlyPhases({ area: 'Gulshan-e-Iqbal' }).length, 0);
 });
 
+test('a misspelled or unnamed place keeps its own phase, and a Bahria project is not a DHA phase', () => {
+  const ethad = { is_property: true, phase: 2, phase_marks: [2], area: 'Ethad', place_tags: ['Phase 2'], listing_excerpt: 'ETHAD 300 YARDS' };
+  assert.equal(applyKnownAreaPhase(ethad), true);
+  assert.equal(ethad.phase, 6);
+  const rizwan = { is_property: true, phase: 2, phase_marks: [2], area: 'Khy Rizwan', place_tags: ['Phase 2'], listing_excerpt: 'Bungalow at Khy Rizwan' };
+  assert.equal(applyKnownAreaPhase(rizwan), true);
+  assert.equal(rizwan.phase, 7);
+  const hills = { is_property: true, phase: 6, phase_marks: [6], area: 'Bahria Hills', listing_excerpt: '500 YARDS CORNER' };
+  assert.equal(applyKnownAreaPhase(hills), true);
+  assert.equal(hills.phase, null);
+  const road = { is_property: true, phase: 6, phase_marks: [6], area: 'Main Khayaban-e-Shaheen', listing_excerpt: 'DHA PHASE 8 MAIN SHAHEEN' };
+  assert.equal(applyKnownAreaPhase(road), true);
+  assert.equal(road.phase, 8);
+  const main = { is_property: true, phase: 6, area: 'DHA', vicinity: 'Main Shaheen', listing_excerpt: 'DHA PHASE VIII MAIN SHAHEEN' };
+  assert.equal(applyKnownAreaPhase(main), true);
+  assert.equal(main.phase, 8);
+  const commercial = { is_property: true, phase: 8, area: 'Shaheen Commercial', listing_excerpt: 'Main Shaheen comm 100 yards' };
+  assert.equal(applyKnownAreaPhase(commercial), true);
+  assert.equal(commercial.phase, 6);
+});
+
 test('phase 7 extension places sit in the extension ring and search as phase 7', () => {
   const tariq = assignTerritory({ is_property: true, phase: null, area: 'Tariq Commercial' });
   assert.deepEqual(tariq.phases, [7]);
@@ -281,7 +302,7 @@ test('the listing commercial wins over a footer address, a road, and a boundary 
 });
 
 test('khadda, stadium commercial, and dalton are one phase 5 place', () => {
-  for (const area of ['Khadda Market', 'Khada Market', 'Stadium Commercial', 'Stadium Comm', 'Delton', 'Dalton Commercial']) {
+  for (const area of ['Khadda Market', 'Khada Market', 'Stadium Commercial', 'Stadium Comm', 'Delton', 'Dalton Commercial', 'Deltons Commercial', 'Daltons Commercial']) {
     assert.deepEqual(areaOnlyPhases({ is_property: true, area }), [5]);
   }
   assert.deepEqual(areaOnlyPhases({ is_property: true, area: 'Stadium' }), [5]);
